@@ -18,10 +18,9 @@ class RekapPendapatanModel extends Model
         $tgl1_time = $tgl_awal . ' 00:00:00';
         $tgl2_time = $tgl_akhir . ' 23:59:59';
 
-        // DAFTAR KODE POLI KHUSUS (Agar tidak tumpang tindih)
-        // Sesuaikan kode di bawah jika di RS Anda berbeda
-        $kd_igd = 'IGDK';
-        $kd_igm = 'PUGDM';
+        // Filter Poli untuk Rajal
+        $kd_igd   = 'IGDK';
+        $kd_igm   = 'PUGDM';
         $kd_ambul = 'AMBUL';
 
         $sql = "
@@ -39,7 +38,11 @@ class RekapPendapatanModel extends Model
 
             UNION ALL
 
-            -- 2. AMBULANCE (Kode: AMBUL)
+            -- ==============================================================
+            -- 2. AMBULANCE (RAJAL + RANAP by KATEGORI)
+            -- ==============================================================
+            
+            -- 2a. Ambulance dari RAJAL (Berdasarkan Poli)
             SELECT 'Ambulance' as POS, pj.png_jawab, 
             (IFNULL(r.tarif_tindakanpr,0) + IFNULL(r.material,0) + IFNULL(r.bhp,0) + IFNULL(r.kso,0) + IFNULL(r.menejemen,0) + IFNULL(r.tarif_tindakandr,0))
             FROM rawat_jl_drpr r
@@ -48,6 +51,42 @@ class RekapPendapatanModel extends Model
             JOIN penjab pj ON rp.kd_pj = pj.kd_pj
             WHERE r.tgl_perawatan BETWEEN ? AND ?
             AND (pl.kd_poli = '$kd_ambul' OR pl.nm_poli LIKE '%AMBULANCE%')
+
+            UNION ALL
+
+            -- 2b. Ambulance dari RANAP - DOKTER (Berdasarkan Kategori 'AMBUL')
+            SELECT 'Ambulance' as POS, pj.png_jawab, rid.biaya_rawat
+            FROM rawat_inap_dr rid 
+            JOIN reg_periksa rp ON rid.no_rawat = rp.no_rawat 
+            JOIN penjab pj ON rp.kd_pj = pj.kd_pj
+            JOIN jns_perawatan_inap jpi ON rid.kd_jenis_prw = jpi.kd_jenis_prw
+            JOIN kategori_perawatan kp ON jpi.kd_kategori = kp.kd_kategori
+            WHERE rid.tgl_perawatan BETWEEN ? AND ? 
+            AND kp.nm_kategori LIKE '%AMBUL%'
+
+            UNION ALL
+
+            -- 2c. Ambulance dari RANAP - PERAWAT (Berdasarkan Kategori 'AMBUL')
+            SELECT 'Ambulance' as POS, pj.png_jawab, rip.biaya_rawat
+            FROM rawat_inap_pr rip 
+            JOIN reg_periksa rp ON rip.no_rawat = rp.no_rawat 
+            JOIN penjab pj ON rp.kd_pj = pj.kd_pj
+            JOIN jns_perawatan_inap jpi ON rip.kd_jenis_prw = jpi.kd_jenis_prw
+            JOIN kategori_perawatan kp ON jpi.kd_kategori = kp.kd_kategori
+            WHERE rip.tgl_perawatan BETWEEN ? AND ? 
+            AND kp.nm_kategori LIKE '%AMBUL%'
+
+            UNION ALL
+
+            -- 2d. Ambulance dari RANAP - DR & PR (Berdasarkan Kategori 'AMBUL')
+            SELECT 'Ambulance' as POS, pj.png_jawab, ridp.biaya_rawat
+            FROM rawat_inap_drpr ridp 
+            JOIN reg_periksa rp ON ridp.no_rawat = rp.no_rawat 
+            JOIN penjab pj ON rp.kd_pj = pj.kd_pj
+            JOIN jns_perawatan_inap jpi ON ridp.kd_jenis_prw = jpi.kd_jenis_prw
+            JOIN kategori_perawatan kp ON jpi.kd_kategori = kp.kd_kategori
+            WHERE ridp.tgl_perawatan BETWEEN ? AND ? 
+            AND kp.nm_kategori LIKE '%AMBUL%'
 
             UNION ALL
 
@@ -98,18 +137,43 @@ class RekapPendapatanModel extends Model
 
             UNION ALL
 
-            -- 8. TINDAKAN RANAP (Total dari tabel dr, pr, drpr)
+            -- ==============================================================
+            -- 8. TINDAKAN RANAP (DIKURANGI KATEGORI AMBULANCE)
+            -- ==============================================================
+            
+            -- 8a. Rawat Inap Dokter
             SELECT 'Tindakan Ranap' as POS, pj.png_jawab, rid.biaya_rawat
-            FROM rawat_inap_dr rid JOIN reg_periksa rp ON rid.no_rawat = rp.no_rawat JOIN penjab pj ON rp.kd_pj = pj.kd_pj
+            FROM rawat_inap_dr rid 
+            JOIN reg_periksa rp ON rid.no_rawat = rp.no_rawat 
+            JOIN penjab pj ON rp.kd_pj = pj.kd_pj
+            JOIN jns_perawatan_inap jpi ON rid.kd_jenis_prw = jpi.kd_jenis_prw
+            JOIN kategori_perawatan kp ON jpi.kd_kategori = kp.kd_kategori
             WHERE rid.tgl_perawatan BETWEEN ? AND ?
+            AND kp.nm_kategori NOT LIKE '%AMBUL%' -- Filter OUT Kategori Ambul
+
             UNION ALL
+            
+            -- 8b. Rawat Inap Perawat
             SELECT 'Tindakan Ranap' as POS, pj.png_jawab, rip.biaya_rawat
-            FROM rawat_inap_pr rip JOIN reg_periksa rp ON rip.no_rawat = rp.no_rawat JOIN penjab pj ON rp.kd_pj = pj.kd_pj
+            FROM rawat_inap_pr rip 
+            JOIN reg_periksa rp ON rip.no_rawat = rp.no_rawat 
+            JOIN penjab pj ON rp.kd_pj = pj.kd_pj
+            JOIN jns_perawatan_inap jpi ON rip.kd_jenis_prw = jpi.kd_jenis_prw
+            JOIN kategori_perawatan kp ON jpi.kd_kategori = kp.kd_kategori
             WHERE rip.tgl_perawatan BETWEEN ? AND ?
+            AND kp.nm_kategori NOT LIKE '%AMBUL%' -- Filter OUT Kategori Ambul
+
             UNION ALL
+            
+            -- 8c. Rawat Inap Dokter & Perawat
             SELECT 'Tindakan Ranap' as POS, pj.png_jawab, ridp.biaya_rawat
-            FROM rawat_inap_drpr ridp JOIN reg_periksa rp ON ridp.no_rawat = rp.no_rawat JOIN penjab pj ON rp.kd_pj = pj.kd_pj
+            FROM rawat_inap_drpr ridp 
+            JOIN reg_periksa rp ON ridp.no_rawat = rp.no_rawat 
+            JOIN penjab pj ON rp.kd_pj = pj.kd_pj
+            JOIN jns_perawatan_inap jpi ON ridp.kd_jenis_prw = jpi.kd_jenis_prw
+            JOIN kategori_perawatan kp ON jpi.kd_kategori = kp.kd_kategori
             WHERE ridp.tgl_perawatan BETWEEN ? AND ?
+            AND kp.nm_kategori NOT LIKE '%AMBUL%' -- Filter OUT Kategori Ambul
 
             UNION ALL
 
@@ -126,8 +190,8 @@ class RekapPendapatanModel extends Model
             JOIN penjab pj ON rp.kd_pj=pj.kd_pj
             WHERE r.tgl_perawatan BETWEEN ? AND ? 
             AND (pl.kd_poli='$kd_igd' OR pl.nm_poli LIKE '%IGD%')
-            AND pl.kd_poli NOT IN ('$kd_ambul', '$kd_igm') -- CEGAH DUPLIKASI
-            AND pl.nm_poli NOT LIKE '%AMBULANCE%' -- CEGAH DUPLIKASI NAMA
+            AND pl.kd_poli NOT IN ('$kd_ambul', '$kd_igm')
+            AND pl.nm_poli NOT LIKE '%AMBULANCE%'
 
             UNION ALL
 
@@ -139,7 +203,7 @@ class RekapPendapatanModel extends Model
             JOIN penjab pj ON rp.kd_pj=pj.kd_pj
             WHERE r.tgl_perawatan BETWEEN ? AND ? 
             AND (pl.kd_poli='$kd_igd' OR pl.nm_poli LIKE '%IGD%')
-            AND pl.kd_poli NOT IN ('$kd_ambul', '$kd_igm') -- CEGAH DUPLIKASI
+            AND pl.kd_poli NOT IN ('$kd_ambul', '$kd_igm')
             AND pl.nm_poli NOT LIKE '%AMBULANCE%'
 
             UNION ALL
@@ -187,22 +251,29 @@ class RekapPendapatanModel extends Model
         ";
 
         $params = [
-            $tgl_awal, $tgl_akhir, // 1
-            $tgl_awal, $tgl_akhir, // 2
-            $tgl_awal, $tgl_akhir, // 3
-            $tgl1_time, $tgl2_time, // 4
-            $tgl_awal, $tgl_akhir, // 5
-            $tgl_awal, $tgl_akhir, // 6
-            $tgl_awal, $tgl_akhir, // 7
-            $tgl_awal, $tgl_akhir, // 8a
-            $tgl_awal, $tgl_akhir, // 8b
-            $tgl_awal, $tgl_akhir, // 8c
-            $tgl_awal, $tgl_akhir, // 9a
-            $tgl_awal, $tgl_akhir, // 9b
-            $tgl_awal, $tgl_akhir, // 9c
-            $tgl_awal, $tgl_akhir, // 9d
-            $tgl_awal, $tgl_akhir, // 9e
-            $tgl_awal, $tgl_akhir  // 9f
+            $tgl_awal, $tgl_akhir, // 1. Kamar
+            
+            $tgl_awal, $tgl_akhir, // 2a. Ambul Rajal
+            $tgl_awal, $tgl_akhir, // 2b. Ambul Ranap Dr (Kategori)
+            $tgl_awal, $tgl_akhir, // 2c. Ambul Ranap Pr (Kategori)
+            $tgl_awal, $tgl_akhir, // 2d. Ambul Ranap DrPr (Kategori)
+
+            $tgl_awal, $tgl_akhir, // 3. Obat
+            $tgl1_time, $tgl2_time, // 4. Operasi
+            $tgl_awal, $tgl_akhir, // 5. Lab
+            $tgl_awal, $tgl_akhir, // 6. Reg
+            $tgl_awal, $tgl_akhir, // 7. Rad
+            
+            $tgl_awal, $tgl_akhir, // 8a. Ranap Dr (Non Ambul)
+            $tgl_awal, $tgl_akhir, // 8b. Ranap Pr (Non Ambul)
+            $tgl_awal, $tgl_akhir, // 8c. Ranap DrPr (Non Ambul)
+            
+            $tgl_awal, $tgl_akhir, // 9a. IGD TDK
+            $tgl_awal, $tgl_akhir, // 9b. IGD Dr
+            $tgl_awal, $tgl_akhir, // 9c. IGM TDK
+            $tgl_awal, $tgl_akhir, // 9d. IGM Dr
+            $tgl_awal, $tgl_akhir, // 9e. Poli TDK
+            $tgl_awal, $tgl_akhir  // 9f. Poli Dr
         ];
 
         return $this->db->query($sql, $params)->getResultArray();

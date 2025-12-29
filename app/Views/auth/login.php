@@ -41,6 +41,31 @@
         .btn-login:hover {
             background: #0b3d8c;
         }
+        /* Style tambahan untuk tombol info bed */
+        .btn-bed {
+            border: 2px solid #198754;
+            color: #198754;
+            font-weight: 600;
+            transition: 0.3s;
+        }
+        .btn-bed:hover {
+            background: #198754;
+            color: #fff;
+        }
+        .divider {
+            display: flex;
+            align-items: center;
+            text-align: center;
+            color: #ccc;
+            margin: 20px 0;
+        }
+        .divider::before, .divider::after {
+            content: '';
+            flex: 1;
+            border-bottom: 1px solid #eee;
+        }
+        .divider:not(:empty)::before { margin-right: .5em; }
+        .divider:not(:empty)::after { margin-left: .5em; }
     </style>
 </head>
 <body>
@@ -78,10 +103,19 @@
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary w-100 btn-login text-white shadow-sm">
+                <button type="submit" class="btn btn-primary w-100 btn-login text-white shadow-sm mb-2">
                     MASUK <i class="fas fa-sign-in-alt ms-2"></i>
                 </button>
             </form>
+
+            <!-- TOMBOL BARU DISINI -->
+            <div class="divider">Atau</div>
+
+            <a href="<?= base_url('informasi-bed') ?>" class="btn btn-outline-success w-100 btn-bed shadow-sm">
+                <i class="fas fa-bed me-2"></i> CEK KETERSEDIAAN BED
+            </a>
+            <!-- END TOMBOL BARU -->
+
         </div>
         <div class="card-footer text-center py-3 bg-light border-0">
             <small class="text-muted">&copy; <?= date('Y') ?> IT Rumah Sakit</small>

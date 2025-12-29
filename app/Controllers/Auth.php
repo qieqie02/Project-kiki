@@ -8,9 +8,9 @@ class Auth extends BaseController
 {
     public function index()
     {
-        // Jika sudah login, lempar ke dashboard
+        // Jika sudah login, JANGAN lempar ke '/', tapi ke halaman dashboard (misal: laporan)
         if (session()->get('logged_in')) {
-            return redirect()->to('/');
+            return redirect()->to('dashboard'); // <--- GANTI INI
         }
         return view('auth/login');
     }

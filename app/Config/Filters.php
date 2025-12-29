@@ -15,6 +15,9 @@ use CodeIgniter\Filters\SecureHeaders;
 
 class Filters extends BaseFilters
 {
+    /**
+     * Configures aliases for Filter classes.
+     */
     public array $aliases = [
         'csrf'          => CSRF::class,
         'toolbar'       => DebugToolbar::class,
@@ -28,51 +31,63 @@ class Filters extends BaseFilters
         'auth'          => \App\Filters\AuthFilter::class, 
     ];
 
-    public array $required = [
-        'before' => [
-            'forcehttps', 
-            'pagecache',  
-        ],
-        'after' => [
-            'pagecache',   
-            'performance', 
-            'toolbar',     
-        ],
-    ];
-
+    /**
+     * List of filter aliases that are always applied.
+     */
     public array $globals = [
         'before' => [
-            // 'honeypot',
-            'csrf' => [
+            // 1. FILTER AUTH (Cek Login)
+            'auth' => [
                 'except' => [
-                    'laporan/*',           
-                    'laporan/get_task_detail',
-                    'laporan/cek_bpjs',
-                    'laporan/get_antrean_harian',
-                    'laporan/get_total_sep',
-                    'detailtindakan/getdata', 
-                    'cekdouble/getdata',      
-                    'cekdouble/detail',       
-                    'cekdouble/delete',
-                    'listklaim/getdata', // <--- BARIS BARU INI PENTING
-                    'akomodasi/getdata', // Tambahan opsional jika belum ada
-                    'pendapatan_rajal/getdata', // Tambahan opsional
-                    'rekap_pendapatan/getdata', // Tambahan opsional
-                    'kunjungan_bayar/getdata', // Tambahan opsional
-                    'kunjungan_poli/getdata', // Tambahan opsional
-                    'waktu_tunggu/getdata' // Tambahan opsional
+                    '/',             // Halaman Utama/Login
+                    'login',         // Halaman Login
+                    'login/*',       // Proses Login
+                    'logout',        // Proses Logout
+                    'informasi-bed'  // IZINKAN halaman bed dibuka tanpa login
                 ]
             ],
-            // 'invalidchars',
+
+            // 2. FILTER CSRF (Token Keamanan)
+            'csrf' => [
+                'except' => [
+                    'login',
+                    'login/*',
+                    'import/*',
+                    'laporan/*',
+                    'detailklaim/*',
+                    'cekdouble/*',
+                    'aplicare/*',
+                    'informasi-bed' // CSRF juga dikecualikan untuk halaman ini jika ada POST
+                ]
+            ],
         ],
         'after' => [
             'toolbar',
-            // 'honeypot',
-            // 'secureheaders',
         ],
     ];
 
+    /**
+     * List of filter aliases that works on a particular method.
+     */
     public array $methods = [];
 
+    /**
+     * List of filter aliases that should run on any before or after URI patterns.
+     */
     public array $filters = [];
+    
+    /**
+     * Special filters that are required for the framework.
+     */
+    public array $required = [
+        'before' => [
+            'forcehttps',
+            'pagecache',
+        ],
+        'after' => [
+            'pagecache',
+            'performance',
+            'toolbar',
+        ],
+    ];
 }

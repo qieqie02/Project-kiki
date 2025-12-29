@@ -2,191 +2,138 @@
 
 namespace App\Controllers;
 
-use App\Controllers\BaseController;
 use App\Models\DetailKlaimModel;
 
 class DetailKlaim extends BaseController
 {
     protected $model;
-    
-    // URL API Webservice Bridging INACBG (PHP Native)
-    protected $apiUrl = 'http://192.168.1.100/webapps/inacbg_idrg_dev/index.php'; 
 
     public function __construct()
     {
         $this->model = new DetailKlaimModel();
     }
 
-    /**
-     * Menampilkan Halaman Detail Klaim
-     * URL: /detailklaim/2023_10_01_000001
-     */
-    public function index($no_rawat_safe)
+    public function index($noRawatEncoded)
     {
-        // 1. Kembalikan format '_' menjadi '/'
-        $no_rawat = str_replace('_', '/', $no_rawat_safe);
+        $noRawat = str_replace('_', '/', $noRawatEncoded);
+        $pasien = $this->model->getInfoPasien($noRawat);
+        
+        if (!$pasien) return "Data Registrasi $noRawat tidak ditemukan";
 
-        // 2. Ambil Data Pasien dari Model
-        $pasien = $this->model->getInfoPasien($no_rawat);
+        $statusLanjut = ($pasien['status_lanjut'] == 'Ranap') ? 'Ranap' : 'Ralan';
 
-        // 3. Validasi Data
-        if (!$pasien) {
-            return redirect()->to(base_url('listklaim'))
-                             ->with('error', 'Data rawat tidak ditemukan: ' . $no_rawat);
-        }
-
-        // 4. Siapkan Data untuk View
         $data = [
-            'title' => 'Detail Klaim INACBG',
-            'pasien' => $pasien,
-            'diagnosa' => $this->model->getDiagnosa($no_rawat),
-            'prosedur' => $this->model->getProsedur($no_rawat),
-            
-            // Ambil List Dokter untuk Dropdown
-            'list_dokter' => $this->model->getListDokter(),
-            
-            // Ambil NIK Coder dari Session Login
-            'nik_coder' => session()->get('nik_user') ?? '123456789' 
+            'pasien'    => $pasien,
+            'tensi'     => $this->model->getTensi($noRawat),
+            'billing'   => $this->model->getBillingSummary($noRawat, $statusLanjut),
+            'title'     => 'Bridging E-Klaim SIMRS'
         ];
 
-        return view('klaim/detail_klaim', $data);
+        return view('klaim/detail_klaim_view', $data);
     }
 
-    /**
-     * Hitung Billing Lokal (AJAX)
-     */
-    public function hitungBilling()
+    public function get_coding_data($noRawatEncoded) 
     {
-        if ($this->request->isAJAX()) {
-            $no_rawat = $this->request->getPost('no_rawat');
-            $status_lanjut = $this->request->getPost('status_lanjut');
-
-            $billing = $this->model->getBillingSummary($no_rawat, $status_lanjut);
-            
-            // Sertakan token CSRF baru
-            $billing['token'] = csrf_hash();
-            
-            return $this->response->setJSON($billing);
-        }
+        $noRawat = str_replace('_', '/', $noRawatEncoded);
+        return $this->response->setJSON([
+            'diagnosa'      => $this->model->getDiagnosaKlaim($noRawat), 
+            'prosedur'      => $this->model->getProsedurKlaim($noRawat), 
+            'diagnosa_idrg' => $this->model->getDiagnosaIDRG($noRawat),   
+            'prosedur_idrg' => $this->model->getProsedurIDRG($noRawat)    
+        ]);
     }
 
-    /**
-     * Proxy Request ke Web Service INACBG (AJAX)
-     */
-    public function bridgeRequest()
-    {
-        if ($this->request->isAJAX()) {
-            $act = $this->request->getPost('act');
-            $nikCoder = $this->request->getPost('nik_coder');
-            $payload = $this->request->getPost('payload');
-
-            $client = \Config\Services::curlrequest();
-
-            try {
-                $response = $client->request('POST', $this->apiUrl, [
-                    'query' => [
-                        'act' => $act,
-                        'nikCoder' => $nikCoder
-                    ],
-                    'headers' => [
-                        'Content-Type' => 'application/json'
-                    ],
-                    'body' => $payload,
-                    'http_errors' => false,
-                    'timeout' => 30
-                ]);
-
-                $jsonResponse = json_decode($response->getBody(), true);
-                $jsonResponse['token'] = csrf_hash(); // Token baru
-
-                return $this->response->setJSON($jsonResponse);
-
-            } catch (\Exception $e) {
-                return $this->response->setJSON([
-                    'metadata' => ['code' => 500, 'message' => 'Koneksi Gagal: ' . $e->getMessage()],
-                    'token' => csrf_hash()
-                ]);
-            }
-        }
-    }
-
-    /**
-     * Cari ICD-10 / ICD-9 (AJAX)
-     */
     public function cari_icd()
     {
-        if ($this->request->isAJAX()) {
-            $type = $this->request->getPost('type');
-            $keyword = $this->request->getPost('keyword');
+        $type    = $this->request->getPost('type');
+        $source  = $this->request->getPost('source');
+        $keyword = $this->request->getPost('keyword');
+        
+        $act = ($source == 'INACBG') 
+               ? (($type == 'diagnosa') ? 'searchDiagnosa' : 'searchProcedure')
+               : (($type == 'diagnosa') ? 'searchDiagnosisInagrouper' : 'searchProcedureInagrouper');
 
-            if ($type == 'diagnosa') {
-                $data = $this->model->cariPenyakit($keyword);
-            } else {
-                $data = $this->model->cariProsedur($keyword);
-            }
-
-            return $this->response->setJSON([
-                'data' => $data,
-                'token' => csrf_hash()
-            ]);
+        $url = "http://192.168.202.37/webapps_new/inacbg_idrg_dev/index.php?act=$act&kodeDiagnosa=$keyword&kodeProcedure=$keyword";
+        
+        try {
+            $client = \Config\Services::curlrequest();
+            $response = $client->get($url, ['timeout' => 10]);
+            $resArr = json_decode($response->getBody(), true);
+            return $this->response->setJSON(['data' => $resArr['response']['data'] ?? []]);
+        } catch (\Exception $e) {
+            return $this->response->setJSON(['data' => [], 'error' => $e->getMessage()]);
         }
     }
 
-    /**
-     * Simpan Diagnosa/Prosedur (AJAX)
-     */
     public function tambah_item()
     {
-        if ($this->request->isAJAX()) {
-            $no_rawat = $this->request->getPost('no_rawat');
-            $type = $this->request->getPost('type');
-            $code = $this->request->getPost('code');
-            $status = $this->request->getPost('status'); 
-
-            $success = false;
-            $msg = '';
-
-            if ($type == 'diagnosa') {
-                if ($this->model->cekDuplikasiDiagnosa($no_rawat, $code)) {
-                    $msg = 'Diagnosa sudah ada.';
-                } else {
-                    $prioritas = $this->model->getNextPrioritasDiagnosa($no_rawat);
-                    $success = $this->model->insertDiagnosa($no_rawat, $code, $status, $prioritas);
-                }
-            } else {
-                if ($this->model->cekDuplikasiProsedur($no_rawat, $code)) {
-                    $msg = 'Prosedur sudah ada.';
-                } else {
-                    $prioritas = $this->model->getNextPrioritasProsedur($no_rawat);
-                    $success = $this->model->insertProsedur($no_rawat, $code, $status, $prioritas);
-                }
-            }
-
-            return $this->response->setJSON([
-                'status' => $success ? 'success' : 'error',
-                'message' => $msg,
-                'token' => csrf_hash()
-            ]);
-        }
+        $res = $this->model->simpanDiagnosa($this->request->getPost());
+        return $this->response->setJSON($res);
     }
 
-    /**
-     * Hapus Diagnosa/Prosedur (AJAX)
-     */
     public function hapus_item()
     {
-        if ($this->request->isAJAX()) {
-            $no_rawat = $this->request->getPost('no_rawat');
-            $type = $this->request->getPost('type');
-            $code = $this->request->getPost('code');
+        $res = $this->model->hapusItem(
+            $this->request->getPost('no_rawat'),
+            $this->request->getPost('kode'),
+            $this->request->getPost('modul')
+        );
+        return $this->response->setJSON(['status' => $res ? 'success' : 'error']);
+    }
 
-            if ($type == 'diagnosa') {
-                $this->model->deleteDiagnosa($no_rawat, $code);
-            } else {
-                $this->model->deleteProsedur($no_rawat, $code);
+    public function create_or_update_claim()
+    {
+        $payload = $this->request->getPost();
+        // 1. Coba Create Claim
+        $res = $this->bridge_request_internal('createClaim', $payload);
+        
+        // 2. Jika E2007 (Sudah ada), maka Update
+        if (isset($res->metadata->error_no) && $res->metadata->error_no == 'E2007') {
+            $res = $this->bridge_request_internal('updateClaim', $payload);
+        }
+        return $this->response->setJSON($res);
+    }
+
+    public function import_coding()
+    {
+        $noSep = $this->request->getPost('no_sep');
+        $noRawat = $this->request->getPost('no_rawat');
+        $res = $this->bridge_request_internal('importCoding', ['no_sep' => $noSep]);
+
+        if (isset($res->metadata->code) && $res->metadata->code == 200) {
+            if (!empty($res->data->diagnosa->expanded)) {
+                foreach ($res->data->diagnosa->expanded as $d) {
+                    $this->model->simpanDiagnosa(['no_rawat' => $noRawat, 'kode' => $d->code, 'source' => 'INACBG', 'type' => 'diagnosa']);
+                }
             }
+            if (!empty($res->data->procedure->expanded)) {
+                foreach ($res->data->procedure->expanded as $p) {
+                    $this->model->simpanDiagnosa(['no_rawat' => $noRawat, 'kode' => $p->code, 'source' => 'INACBG', 'type' => 'prosedur']);
+                }
+            }
+            return $this->response->setJSON(['status' => 'success']);
+        }
+        return $this->response->setJSON(['status' => 'error', 'message' => $res->metadata->message ?? 'Gagal']);
+    }
 
-            return $this->response->setJSON(['token' => csrf_hash()]);
+    public function bridge_proxy()
+    {
+        $act = $this->request->getPost('act');
+        $data = json_decode($this->request->getPost('json_data'), true);
+        $res = $this->bridge_request_internal($act, $data);
+        return $this->response->setJSON($res);
+    }
+
+    private function bridge_request_internal($act, $data)
+    {
+        $nik = session()->get('nik') ?? '12345';
+        $url = "http://192.168.202.37/webapps_real/inacbg_idrg_dev/index.php?act=$act&nikCoder=$nik";
+        try {
+            $client = \Config\Services::curlrequest();
+            $response = $client->post($url, ['json' => $data, 'timeout' => 45]);
+            return json_decode($response->getBody());
+        } catch (\Exception $e) {
+            return (object)['metadata' => (object)['code' => 500, 'message' => $e->getMessage()]];
         }
     }
 }

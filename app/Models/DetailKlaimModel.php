@@ -6,228 +6,183 @@ use CodeIgniter\Model;
 
 class DetailKlaimModel extends Model
 {
+    protected $table = 'reg_periksa';
+    protected $primaryKey = 'no_rawat';
+    protected $useAutoIncrement = false;
     protected $db;
 
     public function __construct()
     {
+        parent::__construct();
         $this->db = \Config\Database::connect();
     }
 
-    // --- 1. INFO UTAMA PASIEN ---
-    public function getInfoPasien($no_rawat)
+    /**
+     * Mengambil informasi data pasien, SEP, dan Registrasi
+     */
+    public function getInfoPasien($noRawat)
     {
-        // Query disesuaikan agar aman jika tabel tt_status_eklaim belum ada isinya
-        $sql = "SELECT rp.no_rawat, rp.no_rkm_medis, p.nm_pasien, p.jk, p.tgl_lahir, p.no_peserta,
-                       bs.no_sep, rp.tgl_registrasi, rp.jam_reg,
-                       IFNULL(k.nm_bangsal, pol.nm_poli) as ruang_rawat,
-                       d.nm_dokter, bs.jnspelayanan, rp.status_lanjut,
-                       
-                       -- Ambil status klaim lokal (gunakan IFNULL untuk handle null)
-                       IFNULL(st.set_data_klaim, 'false') as set_data_klaim,
-                       IFNULL(st.grouping_inacbg, 'false') as grouping_inacbg,
-                       IFNULL(st.final_inacbg, 'false') as final_inacbg,
-                       IFNULL(st.final_klaim, 'false') as final_klaim,
-                       
-                       -- Ambil Tgl Pulang
-                       IFNULL(
-                           (SELECT CONCAT(tgl_keluar,' ',jam_keluar) FROM kamar_inap WHERE no_rawat=rp.no_rawat ORDER BY tgl_keluar DESC LIMIT 1),
-                           bs.tglpulang
-                       ) as tgl_pulang_real
-
-                FROM reg_periksa rp
-                JOIN pasien p ON rp.no_rkm_medis = p.no_rkm_medis
-                LEFT JOIN bridging_sep bs ON rp.no_rawat = bs.no_rawat
-                LEFT JOIN dokter d ON rp.kd_dokter = d.kd_dokter
-                LEFT JOIN poliklinik pol ON rp.kd_poli = pol.kd_poli
-                LEFT JOIN kamar_inap ki ON rp.no_rawat = ki.no_rawat
-                LEFT JOIN kamar kmr ON ki.kd_kamar = kmr.kd_kamar
-                LEFT JOIN bangsal k ON kmr.kd_bangsal = k.kd_bangsal
-                
-                -- Join ke tabel status custom (Pastikan tabel ini ada di DB Anda)
-                LEFT JOIN tt_status_eklaim st ON rp.no_rawat = st.no_rawat
-                
-                WHERE rp.no_rawat = ?
-                GROUP BY rp.no_rawat";
-
-        return $this->db->query($sql, [$no_rawat])->getRowArray();
+        return $this->db->table('reg_periksa')
+            ->select('reg_periksa.no_rawat, reg_periksa.no_rkm_medis, reg_periksa.tgl_registrasi, 
+                      reg_periksa.jam_reg, reg_periksa.status_lanjut, reg_periksa.kd_dokter, 
+                      dokter.nm_dokter, pasien.nm_pasien, pasien.no_peserta, pasien.tgl_lahir, pasien.jk,
+                      bridging_sep.no_sep, bridging_sep.tglpulang, bridging_sep.jnspelayanan')
+            ->join('pasien', 'reg_periksa.no_rkm_medis = pasien.no_rkm_medis')
+            ->join('dokter', 'reg_periksa.kd_dokter = dokter.kd_dokter')
+            ->join('bridging_sep', 'reg_periksa.no_rawat = bridging_sep.no_rawat', 'left')
+            ->where('reg_periksa.no_rawat', $noRawat)
+            ->get()->getRowArray();
     }
 
-    // --- 2. HITUNG BILLING ---
-    public function getBillingSummary($no_rawat, $status_lanjut)
+    /**
+     * Ambil Tensi Terakhir (Cek Ralan dulu, jika kosong cek Ranap)
+     */
+    public function getTensi($noRawat)
     {
-        $reg = $this->db->query("SELECT IFNULL(biaya_reg, 0) as biaya FROM reg_periksa WHERE no_rawat=?", [$no_rawat])->getRow();
-        $biaya_reg = $reg ? $reg->biaya : 0;
+        $ralan = $this->db->table('pemeriksaan_ralan')
+            ->select('tensi')->where('no_rawat', $noRawat)
+            ->orderBy('tgl_perawatan', 'DESC')->limit(1)->get()->getRowArray();
+        
+        if ($ralan) return $ralan['tensi'];
 
-        $builder = $this->db->table('billing');
-        $builder->select("
-            SUM(CASE WHEN status = 'Operasi' THEN totalbiaya ELSE 0 END) as bedah,
-            SUM(CASE WHEN status = 'Radiologi' THEN totalbiaya ELSE 0 END) as radiologi,
-            SUM(CASE WHEN status = 'Laborat' THEN totalbiaya ELSE 0 END) as laborat,
-            SUM(CASE WHEN status IN ('Obat', 'Resep Pulang') THEN totalbiaya ELSE 0 END) as obat,
-            SUM(CASE WHEN status = 'Rawat Intensif' THEN totalbiaya ELSE 0 END) as intensif,
-            SUM(CASE WHEN status = 'Kamar' THEN totalbiaya ELSE 0 END) as kamar_inap,
-            SUM(CASE WHEN status IN ('Harian', 'Retur Obat') THEN totalbiaya ELSE 0 END) as lain_lain
-        ");
+        $ranap = $this->db->table('pemeriksaan_ranap')
+            ->select('tensi')->where('no_rawat', $noRawat)
+            ->orderBy('tgl_perawatan', 'DESC')->limit(1)->get()->getRowArray();
 
-        if ($status_lanjut == 'Ralan') {
-            $builder->select("
-                SUM(CASE WHEN status = 'Ralan Dokter Paramedis' THEN totalbiaya ELSE 0 END) as non_bedah,
-                SUM(CASE WHEN status = 'Ralan Paramedis' THEN totalbiaya ELSE 0 END) as keperawatan,
-                SUM(CASE WHEN status = 'Ralan Dokter' THEN totalbiaya ELSE 0 END) as konsultasi
-            ");
+        return $ranap ? $ranap['tensi'] : '-';
+    }
+
+    /**
+     * Rekapitulasi Biaya Berdasarkan Status Lanjut (Ralan/Ranap)
+     */
+    public function getBillingSummary($noRawat, $statusLanjut)
+    {
+        $reg = $this->db->table('reg_periksa')->select('biaya_reg')->where('no_rawat', $noRawat)->get()->getRow();
+        $biayaReg = $reg ? $reg->biaya_reg : 0;
+
+        $fields = [
+            'prosedur_non_bedah', 'prosedur_bedah', 'konsultasi', 'tenaga_ahli', 'keperawatan', 
+            'penunjang', 'radiologi', 'laboratorium', 'pelayanan_darah', 'rehabilitasi', 
+            'kamar', 'rawat_intensif', 'obat', 'obat_kronis', 'obat_kemoterapi', 'alkes', 'bmhp', 'sewa_alat'
+        ];
+        $data = array_fill_keys($fields, 0);
+
+        $getSum = function($statuses) use ($noRawat) {
+            $row = $this->db->table('billing')->selectSum('totalbiaya')
+                ->where('no_rawat', $noRawat)->whereIn('status', $statuses)->get()->getRow();
+            return $row ? (float)$row->totalbiaya : 0;
+        };
+
+        if ($statusLanjut == 'Ralan') {
+            $data['prosedur_non_bedah'] = $getSum(['Ralan Dokter Paramedis']) + $biayaReg; 
+            $data['prosedur_bedah']     = $getSum(['Operasi']);
+            $data['keperawatan']        = $getSum(['Ralan Paramedis']);
+            $data['konsultasi']         = $getSum(['Ralan Dokter']);
+            $data['radiologi']          = $getSum(['Radiologi']);
+            $data['laboratorium']       = $getSum(['Laborat']);
+            $data['obat']               = $getSum(['Obat', 'Resep Pulang']);
         } else {
-            $builder->select("
-                SUM(CASE WHEN status IN ('Ralan Dokter Paramedis','Ranap Dokter Paramedis') THEN totalbiaya ELSE 0 END) as non_bedah,
-                SUM(CASE WHEN status IN ('Ralan Paramedis','Ranap Paramedis') THEN totalbiaya ELSE 0 END) as keperawatan,
-                SUM(CASE WHEN status IN ('Ralan Dokter','Ranap Dokter') THEN totalbiaya ELSE 0 END) as konsultasi
-            ");
+            $data['prosedur_non_bedah'] = $getSum(['Ralan Dokter Paramedis', 'Ranap Dokter Paramedis']);
+            $data['prosedur_bedah']     = $getSum(['Operasi']);
+            $data['keperawatan']        = $getSum(['Ralan Paramedis', 'Ranap Paramedis']);
+            $data['konsultasi']         = $getSum(['Ralan Dokter', 'Ranap Dokter']);
+            $data['radiologi']          = $getSum(['Radiologi']);
+            $data['laboratorium']       = $getSum(['Laborat']);
+            $data['obat']               = $getSum(['Obat', 'Resep Pulang']);
+            $data['kamar']              = $getSum(['Kamar']) + $biayaReg; 
+            $data['rawat_intensif']     = $getSum(['Rawat Intensif']);
         }
 
-        $builder->where('no_rawat', $no_rawat);
-        $result = $builder->get()->getRowArray();
+        return $data;
+    }
 
-        // Handle jika result NULL (belum ada billing sama sekali)
-        if (!$result) {
-            $result = [
-                'bedah' => 0, 'radiologi' => 0, 'laborat' => 0, 'obat' => 0, 
-                'intensif' => 0, 'kamar_inap' => 0, 'lain_lain' => 0,
-                'non_bedah' => 0, 'keperawatan' => 0, 'konsultasi' => 0
-            ];
-        }
+    // --- GETTER DATA CODING (INACBG & iDRG) ---
 
-        if ($status_lanjut == 'Ralan') {
-            $result['non_bedah'] += $biaya_reg;
+    public function getDiagnosaKlaim($noRawat) { // Untuk INACBG
+        return $this->db->table('tb_inacbg_diagnose tid')
+            ->select('tid.*, p.nm_penyakit')
+            ->join('penyakit p', 'tid.code = p.kd_penyakit')
+            ->where('tid.no_rawat', $noRawat)->orderBy('tid.prioritas', 'ASC')->get()->getResultArray();
+    }
+
+    public function getProsedurKlaim($noRawat) { // Untuk INACBG
+        return $this->db->table('tb_inacbg_prosedure tip')
+            ->select('tip.*, i.deskripsi_pendek')
+            ->join('icd9 i', 'tip.kode = i.kode')
+            ->where('tip.no_rawat', $noRawat)->orderBy('tip.prioritas', 'ASC')->get()->getResultArray();
+    }
+
+    public function getDiagnosaIDRG($noRawat) {
+        return $this->db->table('tb_idrg_diagnose tid')
+            ->select('tid.*, p.nm_penyakit')
+            ->join('penyakit p', 'tid.code = p.kd_penyakit')
+            ->where('tid.no_rawat', $noRawat)->get()->getResultArray();
+    }
+
+    public function getProsedurIDRG($noRawat) {
+        return $this->db->table('tb_idrg_prosedure tip')
+            ->select('tip.*, i.deskripsi_pendek')
+            ->join('icd9 i', 'tip.kode = i.kode')
+            ->where('tip.no_rawat', $noRawat)->get()->getResultArray();
+    }
+
+    /**
+     * Fungsi Simpan Diagnosa/Prosedur (Mendukung INACBG & iDRG)
+     */
+    public function simpanDiagnosa($data)
+    {
+        $type   = $data['type'];   // 'diagnosa' atau 'prosedur'
+        $source = $data['source']; // 'INACBG' atau 'iDRG'
+        $kode   = $data['kode'];
+        $noRawat= $data['no_rawat'];
+
+        // Tentukan Nama Tabel & Kolom Kode
+        if ($source == 'INACBG') {
+            $table = ($type == 'diagnosa') ? 'tb_inacbg_diagnose' : 'tb_inacbg_prosedure';
+            $col   = ($type == 'diagnosa') ? 'code' : 'kode';
         } else {
-            $result['kamar_inap'] += $biaya_reg;
+            $table = ($type == 'diagnosa') ? 'tb_idrg_diagnose' : 'tb_idrg_prosedure';
+            $col   = ($type == 'diagnosa') ? 'code' : 'kode';
         }
 
-        return $result;
+        // 1. Cek Duplikasi
+        $exists = $this->db->table($table)->where('no_rawat', $noRawat)->where($col, $kode)->countAllResults();
+        if ($exists > 0) return ['status' => 'warning', 'message' => "Kode '$kode' sudah ada dalam daftar."];
+
+        // 2. Hitung Prioritas
+        $prioRow = $this->db->table($table)->selectMax('prioritas')->where('no_rawat', $noRawat)->get()->getRow();
+        $prioritas = ($prioRow->prioritas ?? 0) + 1;
+
+        // 3. Persiapkan Data
+        $insertData = ['no_rawat' => $noRawat, $col => $kode, 'prioritas' => $prioritas];
+        
+        // Tambahan Field Khusus INACBG / Khanza
+        if ($source == 'INACBG') {
+            $insertData['status'] = 'Baru';
+            if ($type == 'diagnosa') {
+                $insertData['validcode'] = '1';
+                $insertData['statuscode'] = 'Ok';
+            } else {
+                $insertData['vol'] = 1;
+            }
+        }
+
+        $this->db->table($table)->insert($insertData);
+        return ['status' => 'success', 'message' => "Data '$kode' berhasil disimpan."];
     }
 
-    // --- 3. GET DIAGNOSA & PROSEDUR TERPILIH ---
-    public function getDiagnosa($no_rawat)
+    /**
+     * Fungsi Hapus Item
+     */
+    public function hapusItem($noRawat, $kode, $modul)
     {
-        return $this->db->query(
-            "SELECT dp.kd_penyakit as kode, p.nm_penyakit as deskripsi, dp.prioritas, 'Simrs' as sumber 
-             FROM diagnosa_pasien dp 
-             JOIN penyakit p ON dp.kd_penyakit = p.kd_penyakit 
-             WHERE dp.no_rawat = ? ORDER BY dp.prioritas ASC", 
-            [$no_rawat]
-        )->getResultArray();
-    }
-
-    public function getProsedur($no_rawat)
-    {
-        return $this->db->query(
-            "SELECT pp.kode, i.deskripsi_pendek as deskripsi, pp.prioritas 
-             FROM prosedur_pasien pp 
-             JOIN icd9 i ON pp.kode = i.kode 
-             WHERE pp.no_rawat = ? ORDER BY pp.prioritas ASC", 
-            [$no_rawat]
-        )->getResultArray();
-    }
-
-    // --- 4. FITUR PENCARIAN (DIGUNAKAN OLEH MODAL) ---
-    public function cariPenyakit($keyword)
-    {
-        return $this->db->table('penyakit')
-            ->select('kd_penyakit as kode, nm_penyakit as deskripsi')
-            ->like('kd_penyakit', $keyword)
-            ->orLike('nm_penyakit', $keyword)
-            ->limit(20)
-            ->get()->getResultArray();
-    }
-
-    public function cariProsedur($keyword)
-    {
-        return $this->db->table('icd9')
-            ->select('kode, deskripsi_pendek as deskripsi')
-            ->like('kode', $keyword)
-            ->orLike('deskripsi_pendek', $keyword)
-            ->orLike('deskripsi_panjang', $keyword)
-            ->limit(20)
-            ->get()->getResultArray();
-    }
-
-    // --- 5. CRUD DIAGNOSA ---
-    public function cekDuplikasiDiagnosa($no_rawat, $kode)
-    {
-        return $this->db->table('diagnosa_pasien')
-            ->where(['no_rawat' => $no_rawat, 'kd_penyakit' => $kode])
-            ->countAllResults() > 0;
-    }
-
-    public function getNextPrioritasDiagnosa($no_rawat)
-    {
-        $last = $this->db->table('diagnosa_pasien')
-            ->selectMax('prioritas')
-            ->where('no_rawat', $no_rawat)
-            ->get()->getRow();
-        return ($last->prioritas ?? 0) + 1;
-    }
-
-    public function insertDiagnosa($no_rawat, $kode, $status, $prioritas)
-    {
-        // Sesuaikan nama kolom status ('Ralan'/'Ranap') jika di DB namanya 'status_lanjut' atau hanya 'status'
-        return $this->db->table('diagnosa_pasien')->insert([
-            'no_rawat' => $no_rawat,
-            'kd_penyakit' => $kode,
-            'status' => $status, 
-            'prioritas' => $prioritas,
-            'status_penyakit' => 'Baru'
-        ]);
-    }
-
-    public function deleteDiagnosa($no_rawat, $kode)
-    {
-        return $this->db->table('diagnosa_pasien')
-            ->where(['no_rawat' => $no_rawat, 'kd_penyakit' => $kode])
-            ->delete();
-    }
-
-    // --- 6. CRUD PROSEDUR ---
-    public function cekDuplikasiProsedur($no_rawat, $kode)
-    {
-        return $this->db->table('prosedur_pasien')
-            ->where(['no_rawat' => $no_rawat, 'kode' => $kode])
-            ->countAllResults() > 0;
-    }
-
-    public function getNextPrioritasProsedur($no_rawat)
-    {
-        $last = $this->db->table('prosedur_pasien')
-            ->selectMax('prioritas')
-            ->where('no_rawat', $no_rawat)
-            ->get()->getRow();
-        return ($last->prioritas ?? 0) + 1;
-    }
-
-    public function insertProsedur($no_rawat, $kode, $status, $prioritas)
-    {
-        return $this->db->table('prosedur_pasien')->insert([
-            'no_rawat' => $no_rawat,
-            'kode' => $kode,
-            'status' => $status,
-            'prioritas' => $prioritas
-        ]);
-    }
-
-    public function deleteProsedur($no_rawat, $kode)
-    {
-        return $this->db->table('prosedur_pasien')
-            ->where(['no_rawat' => $no_rawat, 'kode' => $kode])
-            ->delete();
-    }
-
-    // ... method sebelumnya ...
-
-    // Tambahkan method ini
-    public function getListDokter()
-    {
-        return $this->db->table('dokter')
-            ->select('kd_dokter, nm_dokter')
-            ->where('status', '1') // Hanya dokter aktif
-            ->orderBy('nm_dokter', 'ASC')
-            ->get()->getResultArray();
+        switch($modul) {
+            case 'ina_diag': $table = 'tb_inacbg_diagnose'; $col = 'code'; break;
+            case 'ina_proc': $table = 'tb_inacbg_prosedure'; $col = 'kode'; break;
+            case 'idrg_diag': $table = 'tb_idrg_diagnose'; $col = 'code'; break;
+            case 'idrg_proc': $table = 'tb_idrg_prosedure'; $col = 'kode'; break;
+            default: return false;
+        }
+        return $this->db->table($table)->where(['no_rawat' => $noRawat, $col => $kode])->delete();
     }
 }
