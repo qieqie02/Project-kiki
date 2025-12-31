@@ -65,7 +65,7 @@
                     
                     <div class="py-2">
                         <?php if($row['tampil_tersedia'] <= 0): ?>
-                            <div class="val-full text-danger" style="font-size: 2.2rem; font-weight: 800;">FULL</div>
+                            <div class="val-full text-danger" style="font-size: 2.2rem; font-weight: 800;">PENUH</div>
                             <small class="fw-bold text-muted">TERISI PENUH</small>
                         <?php else: ?>
                             <div class="val-kosong text-success" style="font-size: 2.8rem; font-weight: 800; line-height: 1;">
@@ -125,7 +125,7 @@
     // Refresh data dari server setiap 5 menit
     setTimeout(function() {
         location.reload();
-    }, 300000);
+    }, 60000);
 </script>
 
 </body>

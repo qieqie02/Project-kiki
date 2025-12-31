@@ -15,9 +15,6 @@ use CodeIgniter\Filters\SecureHeaders;
 
 class Filters extends BaseFilters
 {
-    /**
-     * Configures aliases for Filter classes.
-     */
     public array $aliases = [
         'csrf'          => CSRF::class,
         'toolbar'       => DebugToolbar::class,
@@ -31,33 +28,36 @@ class Filters extends BaseFilters
         'auth'          => \App\Filters\AuthFilter::class, 
     ];
 
-    /**
-     * List of filter aliases that are always applied.
-     */
     public array $globals = [
         'before' => [
             // 1. FILTER AUTH (Cek Login)
             'auth' => [
                 'except' => [
-                    '/',             // Halaman Utama/Login
-                    'login',         // Halaman Login
-                    'login/*',       // Proses Login
-                    'logout',        // Proses Logout
-                    'informasi-bed'  // IZINKAN halaman bed dibuka tanpa login
+                    '/', 
+                    'login', 
+                    'login/*', 
+                    'logout', 
+                    'informasi-bed',
+                    'antrian-farmasi', 
+                    'antrian-farmasi/*', 
+                    'monitoring-poli', 
+                    'monitoring-poli/*',
+                    'monitoring-waktu', 'monitoring-waktu/*' // TAMBAHKAN INI
                 ]
             ],
 
             // 2. FILTER CSRF (Token Keamanan)
             'csrf' => [
                 'except' => [
-                    'login',
                     'login/*',
                     'import/*',
                     'laporan/*',
                     'detailklaim/*',
                     'cekdouble/*',
                     'aplicare/*',
-                    'informasi-bed' // CSRF juga dikecualikan untuk halaman ini jika ada POST
+                    'informasi-bed',
+                    'monitoring-waktu/get-data',
+                    'monitoring-waktu/get-detail' // TAMBAHKAN INI
                 ]
             ],
         ],
@@ -66,28 +66,11 @@ class Filters extends BaseFilters
         ],
     ];
 
-    /**
-     * List of filter aliases that works on a particular method.
-     */
+    // ... sisa kode ke bawah tetap sama ...
     public array $methods = [];
-
-    /**
-     * List of filter aliases that should run on any before or after URI patterns.
-     */
     public array $filters = [];
-    
-    /**
-     * Special filters that are required for the framework.
-     */
     public array $required = [
-        'before' => [
-            'forcehttps',
-            'pagecache',
-        ],
-        'after' => [
-            'pagecache',
-            'performance',
-            'toolbar',
-        ],
+        'before' => ['forcehttps', 'pagecache'],
+        'after' => ['pagecache', 'performance', 'toolbar'],
     ];
 }

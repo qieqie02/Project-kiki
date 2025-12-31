@@ -108,19 +108,33 @@
                 </button>
             </form>
 
-            <!-- TOMBOL BARU DISINI -->
-            <div class="divider">Atau</div>
+            <!-- TOMBOL LAYANAN PUBLIK -->
+            <div class="divider">Layanan Publik</div>
 
-            <a href="<?= base_url('informasi-bed') ?>" class="btn btn-outline-success w-100 btn-bed shadow-sm">
-                <i class="fas fa-bed me-2"></i> CEK KETERSEDIAAN BED
-            </a>
-            <!-- END TOMBOL BARU -->
+            <div class="d-grid gap-2">
+                <!-- Tombol Bed -->
+                <a href="<?= base_url('informasi-bed') ?>" class="btn btn-outline-success shadow-sm py-2 fw-bold">
+                    <i class="fas fa-bed me-2"></i> CEK KETERSEDIAAN BED
+                </a>
+                
+                <!-- Tombol Farmasi -->
+                <a href="<?= base_url('antrian-farmasi') ?>" class="btn btn-outline-primary shadow-sm py-2 fw-bold">
+                    <i class="fas fa-pills me-2"></i> MONITOR ANTRIAN FARMASI
+                </a>
+
+                <!-- TOMBOL BARU: Monitoring Poli -->
+                <a href="<?= base_url('monitoring-poli') ?>" class="btn btn-outline-warning shadow-sm py-2 fw-bold text-dark">
+                    <i class="fas fa-users-cog me-2"></i> MONITORING REGISTRASI POLI
+                </a>
+                <a href="<?= base_url('monitoring-waktu') ?>" class="btn btn-outline-danger shadow-sm py-2 fw-bold text-dark">
+                    <i class="fas fa-history me-2"></i> MONITORING WAKTU LAYANAN
+                </a>
+            </div>
 
         </div>
         <div class="card-footer text-center py-3 bg-light border-0">
             <small class="text-muted">&copy; <?= date('Y') ?> IT Rumah Sakit</small>
         </div>
-    </div>
 
-</body>
+  </body>
 </html>

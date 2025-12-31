@@ -14,6 +14,16 @@ $routes->get('logout', 'Auth::logout');
 $routes->get('dashboard', 'Dashboard::index');
 // Cari bagian ROUTE PUBLIK, tambahkan baris ini:
 $routes->get('informasi-bed', 'BedMonitoring::index');
+// Antrian Farmasi Routes
+$routes->get('antrian-farmasi', 'AntrianFarmasi::index');
+$routes->get('antrian-farmasi/get-racikan', 'AntrianFarmasi::getRacikan');
+$routes->get('antrian-farmasi/get-non-racikan', 'AntrianFarmasi::getNonRacikan');
+// Tambahkan ini untuk Monitoring Poli Publik
+$routes->get('monitoring-poli', 'Laporan::monitoring_poli'); 
+$routes->post('monitoring-poli/get-data', 'Laporan::get_monitoring_poli_ajax');
+$routes->get('monitoring-waktu', 'Laporan::monitoring_waktu');
+$routes->post('monitoring-waktu/get-data', 'Laporan::get_monitoring_waktu_ajax');
+$routes->post('monitoring-waktu/get-detail', 'Laporan::get_monitoring_waktu_detail_ajax');
 
 
 // --- GROUP LAPORAN ---
@@ -21,7 +31,7 @@ $routes->group('laporan', function($routes) {
     // URL: /laporan
     $routes->get('/', 'Laporan::index'); 
     
-    // URL: /laporan/rekap
+    // URL: /laporan/rekap, dll
     $routes->get('rekap', 'Laporan::rekap'); 
     $routes->get('pending', 'Laporan::pending');
     $routes->get('penyakit', 'Laporan::penyakit');
@@ -30,11 +40,9 @@ $routes->group('laporan', function($routes) {
     $routes->get('taskid', 'Laporan::taskid');
     $routes->get('antrean_harian', 'Laporan::antrean_harian');
     
-    // --- PERBAIKAN DI SINI (HAPUS 'laporan/' DI DEPAN) ---
+    // AJAX
     $routes->post('selesai_full_ajax', 'Laporan::selesai_full_ajax');
     $routes->post('selesai_partial_ajax', 'Laporan::selesai_partial_ajax');
-
-    // 2. PROSES AJAX (POST)
     $routes->post('cek_bpjs', 'Laporan::cek_bpjs_ajax');
     $routes->post('get_total_sep', 'Laporan::get_total_sep_ajax');
     $routes->post('get_antrean_harian', 'Laporan::get_antrean_harian_ajax');
@@ -46,6 +54,13 @@ $routes->group('laporan', function($routes) {
     $routes->get('monitor_task', 'Laporan::monitor_task'); 
     $routes->post('get_monitor_data', 'Laporan::get_monitor_data_ajax'); 
     $routes->post('cek_status_task_lengkap', 'Laporan::cek_status_task_lengkap'); 
+
+    // --- PERBAIKAN DI SINI (Hapus kata 'laporan/' di depan) ---
+    $routes->get('view_logs', 'Laporan::view_logs'); // URL jadi: /laporan/view_logs
+    $routes->get('cron_auto_fix_tasks', 'Laporan::cron_auto_fix_tasks'); // URL jadi: /laporan/cron_auto_fix_tasks
+    $routes->post('get_cron_summary', 'Laporan::get_cron_summary_ajax');
+
+    
 });
 
 // Group Setting
@@ -115,11 +130,6 @@ $routes->group('aplicare', function($routes) {
     $routes->add('sync_single_room', 'Aplicare::sync_single_room');
 });
 
-// Antrian Farmasi Routes
-$routes->get('antrian-farmasi', 'AntrianFarmasi::index');
-$routes->get('antrian-farmasi/get-racikan', 'AntrianFarmasi::getRacikan');
-$routes->get('antrian-farmasi/get-non-racikan', 'AntrianFarmasi::getNonRacikan');
-
 $routes->group('lab', function($routes) {
     $routes->get('booking', 'LabBooking::index');
     $routes->post('get-pasien', 'LabBooking::getPasien'); // Ambil data pasien dari sik_real
@@ -135,3 +145,4 @@ $routes->group('detailklaim', function($routes) {
     $routes->get('get_coding_data/(:any)', 'DetailKlaim::get_coding_data/$1');
     $routes->post('bridge_request', 'DetailKlaim::bridge_request');
 });
+
