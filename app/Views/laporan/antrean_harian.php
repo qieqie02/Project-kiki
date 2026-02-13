@@ -273,62 +273,31 @@
     </div>
 </div>
 
-<!-- JQUERY HARUS DIATAS SCRIPT LAIN -->
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-
 <script>
-    // --- 1. VARIABEL GLOBAL ---
     let stats = { sep: 0, tot_belum: 0, tot_selesai: 0, jkn_belum: 0, jkn_selesai: 0, mjkn_belum: 0, mjkn_selesai: 0, non_belum: 0, non_selesai: 0 };
     let timeAccumulator = { tunggu: [], poli: [], farmasi: [], total: [] };
 
-    // --- 2. FUNGSI LOAD DATA JAM DARI BPJS (FIXED) ---
-    function loadActualTimesFromBPJS() {
-        $('.task-time:contains("...")').each(function() {
-            let el = $(this);
-            // Menggunakan .attr() agar dipastikan STRING, bukan NUMBER
-            let kbookAsli = el.attr('data-booking'); 
-            
-            if (!kbookAsli) return;
-
-            // Pastikan aman untuk ID (ganti / jadi _)
-            let safeBooking = String(kbookAsli).replace(/\//g, '_');
-            
-            if(el.data('loading-started')) return;
-            el.data('loading-started', true);
-
-            $.post('<?= base_url("laporan/cek_status_task_lengkap") ?>', { kodebooking: kbookAsli })
-            .done(function(res) {
-                for (let num in res) {
-                    let dotEl = $(`#dot_${safeBooking}_${num}`);
-                    let timeEl = $(`#time_${safeBooking}_${num}`);
-                    
-                    if (res[num] && res[num].status === 1) {
-                        dotEl.addClass('active');
-                        timeEl.text(res[num].waktu).addClass('text-success').removeClass('text-muted');
-                    } else {
-                        dotEl.removeClass('active');
-                        timeEl.text('--:--').addClass('text-muted').removeClass('text-success');
-                    }
-                }
-            })
-            .fail(function() {
-                el.data('loading-started', false);
-            });
-        });
-    }
-
-    // --- 3. HELPER SELEKSI & WAKTU ---
+    // --- HELPER SELEKSI ---
     function toggleAll() {
         $('.check-item').prop('checked', $('#checkAll').prop('checked'));
         countSelected();
     }
-    
     $(document).on('change', '.check-item', function() { countSelected(); });
-    
     function countSelected() {
         let count = $('.check-item:checked').length;
         if(count > 0) $('#counter_select').text(count + ' Dipilih').show();
         else $('#counter_select').hide();
+    }
+
+    // --- HELPER WAKTU ---
+    function diffMinutes(start, end) {
+        if (!start || !end || start == 0 || end == 0 || start == '-' || end == '-') return null;
+        let s = isNaN(start) ? new Date(start.replace(" ", "T")).getTime() : parseInt(start);
+        let e = isNaN(end) ? new Date(end.replace(" ", "T")).getTime() : parseInt(end);
+        if (isNaN(s) || isNaN(e)) return null;
+        let diff = (e - s) / 60000;
+        return (diff > 0 && diff < 1440) ? diff : null;
     }
 
     function formatTime(val) {
@@ -337,117 +306,186 @@
         return (h > 0 ? h + "j " : "") + m + "m";
     }
 
-    // --- 4. FUNGSI AMBIL DATA UTAMA (FIXED RECURSION) ---
-    async function getData() {
-        let tgl1 = $('#tgl_awal').val();
-        let tgl2 = $('#tgl_akhir').val();
-        let statusFilter = $('#status_filter').val();
-        let taskFilter   = $('#task_filter').val();
+        // --- FUNGSI GET DATA LENGKAP ---
+// --- FUNGSI GET DATA LENGKAP & AMAN ---
+async function getData() {
+    let tgl1 = $('#tgl_awal').val();
+    let tgl2 = $('#tgl_akhir').val();
+    let statusFilter = $('#status_filter').val();
+    let taskFilter   = $('#task_filter').val();
 
-        if (tgl1 > tgl2) { alert('Tanggal awal tidak boleh lebih besar'); return; }
-
-        $('#loading').show();
-        $('#checkAll').prop('checked', false);
-        $('#counter_select').hide();
-        $('#tableData tbody').html('');
-        resetUI();
-
-        try {
-            const sepRes = await $.post('<?= base_url("laporan/get_total_sep") ?>', { tgl_awal: tgl1, tgl_akhir: tgl2 });
-            stats.sep = parseInt(sepRes.total_sep);
-            updateStatsUI();
-        } catch (e) {}
-
-        let currentDt = new Date(tgl1);
-        let endDt = new Date(tgl2);
-        let globalNo = 1;
-
-        async function processDate(dt) {
-            if (dt > endDt) {
-                $('#loading').hide();
-                if(globalNo == 1) {
-                    $('#tableData tbody').html('<tr><td colspan="13" class="text-center py-5 text-muted">Tidak ada data.</td></tr>');
-                } else {
-                    loadActualTimesFromBPJS();
-                }
-                updateTimeUI();
-                return;
-            }
-
-            let dateStr = dt.toISOString().split('T')[0];
-            $('#loading_text').text('Memproses: ' + dateStr + '...');
-            
-            try {
-                const res = await $.post('<?= base_url("laporan/get_antrean_harian") ?>', { tanggal: dateStr, status: 'Semua' });
-                if (res.rows) {
-                    res.rows.forEach(r => {
-                        let stts = r.status;
-                        let isSelesai = (stts === 'Selesai dilayani');
-                        let isPeserta = (r.ispeserta === 'Ya' || r.ispeserta === true || r.ispeserta === 'true');
-                        
-                        // Hitung Statistik
-                        if(isSelesai) stats.tot_selesai++; else stats.tot_belum++;
-                        if (r.sumberdata === "Mobile JKN") { 
-                            if(isSelesai) stats.mjkn_selesai++; else stats.mjkn_belum++; 
-                        } else if (r.sumberdata === "Bridging Antrean" && isPeserta) { 
-                            if(isSelesai) stats.jkn_selesai++; else stats.jkn_belum++; 
-                        } else { 
-                            if(isSelesai) stats.non_selesai++; else stats.non_belum++; 
-                        }
-
-                        // Filter
-                        let passStatus = (statusFilter === "Semua") || (stts === statusFilter);
-                        if (passStatus) {
-                            let safeBooking = r.kodebooking.replace(/\//g, '_');
-                            let taskHtml = '<div class="task-container">';
-                            [3,4,5,6,7].forEach(num => {
-                                taskHtml += `<div class="task-item">
-                                    <span class="task-label-num">T${num}</span>
-                                    <span class="task-dot" id="dot_${safeBooking}_${num}"></span>
-                                    <span class="task-time" id="time_${safeBooking}_${num}" data-booking="${r.kodebooking}">...</span>
-                                </div>`;
-                            });
-                            taskHtml += '</div>';
-
-                            let btnAction = '';
-                            if (isSelesai || stts === 'Batal') {
-                                btnAction = '<span class="text-success small fw-bold"><i class="fas fa-check-circle"></i> SINKRON</span>';
-                            } else if (stts === 'Belum dilayani') {
-                                btnAction = `<button class="btn btn-sm btn-danger py-1 w-100" id="btn_${safeBooking}" onclick="completeTaskFull('${r.kodebooking}', '${r.tanggal}')">Fix Awal</button>`;
-                            } else {
-                                btnAction = `<button class="btn btn-sm btn-warning py-1 w-100" id="btn_${safeBooking}" onclick="completeTaskPartial('${r.kodebooking}', '${r.tanggal}')">Lanjut</button>`;
-                            }
-
-                            let rowHtml = `<tr>
-                                <td class="text-center"><input type="checkbox" class="check-item" value="${r.kodebooking}" data-tgl="${r.tanggal}" data-stts="${stts}"></td>
-                                <td class="text-center">${globalNo++}</td>
-                                <td><a class="booking-link" onclick="viewTask('${r.kodebooking}')">${r.kodebooking}</a></td>
-                                <td>${r.tanggal}</td>
-                                <td>${r.kodepoli}</td>
-                                <td>${r.kodedokter}</td>
-                                <td>${r.norekammedis}</td>
-                                <td>${r.sumberdata}</td>
-                                <td class="text-center">${r.ispeserta}</td>
-                                <td class="text-center fw-bold">${r.noantrean}</td>
-                                <td>${taskHtml}</td>
-                                <td class="text-center"><span class="badge ${isSelesai?'bg-success':(stts=='Sedang dilayani'?'bg-warning text-dark':'bg-danger')}">${stts}</span></td>
-                                <td class="text-center">${btnAction}</td>
-                            </tr>`;
-                            $('#tableData tbody').append(rowHtml);
-                        }
-                    });
-                    updateStatsUI();
-                    $('#total_record').text(globalNo - 1);
-                }
-            } catch (err) {}
-
-            dt.setDate(dt.getDate() + 1);
-            processDate(dt);
-        }
-        processDate(currentDt);
+    // 1. Validasi Input
+    if (tgl1 > tgl2) { 
+        alert('Tanggal awal tidak boleh lebih besar dari tanggal akhir'); 
+        return; 
     }
 
-    // --- 5. FUNGSI AKSI (FIX, BATCH, DLL) ---
+    // 2. Persiapan UI & Reset Data
+    $('#loading').show();
+    $('#checkAll').prop('checked', false);
+    $('#counter_select').hide();
+    $('#tableData tbody').html(''); // Kosongkan tabel
+    resetUI(); // Mengosongkan stats dan timeAccumulator
+
+    // 3. Ambil Statistik SEP Lokal (Opsional/Sesuai Fungsi Awal)
+    try {
+        const sepRes = await $.post('<?= base_url("laporan/get_total_sep") ?>', { tgl_awal: tgl1, tgl_akhir: tgl2 });
+        stats.sep = parseInt(sepRes.total_sep);
+        updateStatsUI();
+    } catch (error) {
+        console.error("Gagal mengambil data SEP");
+    }
+
+    let currentDt = new Date(tgl1);
+    let endDt = new Date(tgl2);
+    let globalNo = 1;
+
+    // 4. Fungsi Internal untuk Memproses Per Tanggal secara Berurutan
+    async function processDate(dt) {
+        if (dt > endDt) {
+            $('#loading').hide();
+            if(globalNo == 1) {
+                $('#tableData tbody').html('<tr><td colspan="14" class="text-center py-5 text-muted">Tidak ada data ditemukan.</td></tr>');
+            } else {
+                // PANGGIL LAZY LOAD: Mengisi jam asli BPJS untuk baris yang baru muncul
+                loadActualTimesFromBPJS();
+            }
+            updateTimeUI(); // Hitung rata-rata waktu di dashboard atas
+            return;
+        }
+
+        let dateStr = dt.toISOString().split('T')[0];
+        $('#loading_text').text('Memproses tanggal: ' + dateStr + '...');
+        
+        try {
+            const res = await $.post('<?= base_url("laporan/get_antrean_harian") ?>', { tanggal: dateStr, status: 'Semua' });
+
+            if (res.rows && Array.isArray(res.rows)) {
+                res.rows.forEach(r => {
+                    let stts = r.status;
+                    let isSelesai = (stts === 'Selesai dilayani');
+                    let isPeserta = (r.ispeserta === 'Ya' || r.ispeserta === true || r.ispeserta === 'true');
+                    let sumber    = r.sumberdata;
+
+                    // --- LOGIKA HITUNG STATISTIK (JKN / MJKN / UMUM) ---
+                    if(isSelesai) stats.tot_selesai++; else stats.tot_belum++;
+                    
+                    if (sumber === "Mobile JKN") { 
+                        if(isSelesai) stats.mjkn_selesai++; else stats.mjkn_belum++; 
+                    } 
+                    else if (sumber === "Bridging Antrean" && isPeserta) { 
+                        if(isSelesai) stats.jkn_selesai++; else stats.jkn_belum++; 
+                    } 
+                    else { 
+                        if(isSelesai) stats.non_selesai++; else stats.non_belum++; 
+                    }
+
+                    // --- LOGIKA FILTERING ---
+                    let passStatus = (statusFilter === "Semua") || (stts === statusFilter);
+                    let passTask = false;
+                    if (taskFilter === "Semua") passTask = true;
+                    else if (taskFilter === "min_task_3" && (stts !== "Belum dilayani")) passTask = true;
+                    else if (taskFilter === "only_task_3" && stts === "Sedang dilayani") passTask = true;
+                    else if (taskFilter === "task_7" && stts === "Selesai dilayani") passTask = true;
+                    else if (taskFilter === "no_task_3" && stts === "Belum dilayani") passTask = true;
+
+                    if (passStatus && passTask) {
+                        let badgeStatus = stts === 'Belum dilayani' ? 'bg-danger' : 
+                                          stts === 'Sedang dilayani' ? 'bg-warning text-dark' : 
+                                          stts === 'Selesai dilayani' ? 'bg-success' : 'bg-secondary';
+
+                        // SANITIZE ID: Ganti "/" menjadi "_" agar jQuery tidak error selector
+                        let safeBooking = r.kodebooking.replace(/\//g, '_');
+
+                        // --- VISUALISASI TASK 3-7 (DENGAN WAKTU) ---
+                        let taskHtml = '<div class="task-container">';
+                        [3,4,5,6,7].forEach(num => {
+                            taskHtml += `
+                                <div class="task-item">
+                                    <span class="task-label-num">T${num}</span>
+                                    <span class="task-dot" id="dot_${safeBooking}_${num}"></span>
+                                    <span class="task-time" 
+                                          id="time_${safeBooking}_${num}" 
+                                          data-booking="${r.kodebooking}" 
+                                          data-num="${num}">...</span>
+                                </div>`;
+                        });
+                        taskHtml += '</div>';
+
+                        // LOGIKA TOMBOL AKSI
+                        let btnAction = '';
+                        if (stts === 'Selesai dilayani' || stts === 'Batal') {
+                            btnAction = '<span class="text-success small fw-bold"><i class="fas fa-check-circle"></i> SINKRON</span>';
+                        } 
+                        else if (stts === 'Belum dilayani') {
+                            btnAction = `<button class="btn btn-sm btn-danger py-1 w-100 mb-1" id="btn_${safeBooking}" onclick="completeTaskFull('${r.kodebooking}', '${r.tanggal}')">Fix Awal</button>`;
+                        }
+                        else if (stts === 'Sedang dilayani') {
+                            btnAction = `<button class="btn btn-sm btn-warning text-dark py-1 w-100 mb-1" id="btn_${safeBooking}" onclick="completeTaskPartial('${r.kodebooking}', '${r.tanggal}')">Lanjut</button>`;
+                        }
+
+                        // --- APPEND BARIS KE TABEL ---
+                        let rowHtml = `<tr>
+                            <td class="text-center"><input type="checkbox" class="check-item" value="${r.kodebooking}" data-tgl="${r.tanggal}" data-stts="${stts}"></td>
+                            <td class="text-center">${globalNo++}</td>
+                            <td><a class="booking-link" onclick="viewTask('${r.kodebooking}')">${r.kodebooking}</a></td>
+                            <td class="text-center">${r.tanggal}</td>
+                            <td>${r.kodepoli}</td>
+                            <td>${r.kodedokter}</td>
+                            <td>${r.norekammedis}</td>
+                            <td>${r.sumberdata}</td>
+                            <td class="text-center">${r.ispeserta}</td>
+                            <td class="text-center fw-bold fs-6">${r.noantrean}</td>
+                            <td>${taskHtml}</td>
+                            <td class="text-center"><span class="badge ${badgeStatus} status-badge">${stts}</span></td>
+                            <td class="text-center">${btnAction}</td>
+                        </tr>`;
+                        $('#tableData tbody').append(rowHtml);
+                    }
+                });
+                updateStatsUI(); // Perbarui dasbor statistik atas
+                $('#total_record').text((globalNo - 1));
+            }
+        } catch (err) {
+            console.error("Gagal load data", err);
+        }
+
+        // Lanjut ke tanggal berikutnya secara rekursif
+        dt.setDate(dt.getDate() + 1);
+        processDate(dt);
+    }
+
+    // Jalankan perulangan tanggal pertama
+    processDate(currentDt);
+}
+
+// --- FUNGSI LOAD JAM ASLI DARI BPJS (UNTUK MENGGANTI "...") ---
+function loadActualTimesFromBPJS() {
+    $('.task-time:contains("...")').each(function() {
+        let elId = $(this).attr('id'); 
+        let parts = elId.split('_');
+        let kbook = parts[1];
+        
+        if($(this).data('loading-started')) return;
+        $(`[id^="time_${kbook}_"]`).data('loading-started', true);
+
+        $.post('<?= base_url("laporan/cek_status_task_lengkap") ?>', { kodebooking: kbook })
+        .done(function(res) {
+            for (let num in res) {
+                let dotEl = $(`#dot_${kbook}_${num}`);
+                let timeEl = $(`#time_${kbook}_${num}`);
+                if (res[num].status === 1) {
+                    dotEl.addClass('active');
+                    timeEl.text(res[num].waktu).addClass('text-success');
+                } else {
+                    timeEl.text('--:--').addClass('text-muted');
+                }
+            }
+        });
+    });
+}
+
+    // --- AKSI PERBAIKAN ---
     function completeTaskFull(kode, tgl) {
         if(!confirm('Lengkapi Task 3-7 secara otomatis?')) return;
         runProcess(kode, tgl, 'laporan/selesai_full_ajax', 'Fix Awal Full');
@@ -459,57 +497,63 @@
     }
 
     function runProcess(kode, tgl, url, label) {
-        $('#proc_title').text(kode + ' (' + label + ')');
-        $('#console_log').html('<div class="console-line">> Memulai Sinkronisasi...</div>');
-        $('#proc_spinner').show(); 
-        $('#btnOkProcess').prop('disabled', true);
-        new bootstrap.Modal(document.getElementById('modalProcess')).show();
+    $('#proc_title').text(kode + ' (' + label + ')');
+    $('#console_log').html('<div class="console-line">> Memulai Sinkronisasi...</div>');
+    $('#proc_spinner').show(); 
+    $('#btnOkProcess').prop('disabled', true);
+    new bootstrap.Modal(document.getElementById('modalProcess')).show();
 
-        $.post('<?= base_url() ?>/' + url, { kodebooking: kode, tanggal: tgl })
-        .done(function(res) {
-            $('#proc_spinner').hide(); 
-            $('#btnOkProcess').prop('disabled', false);
-            if(res.status === 'success') {
-                logToConsole("HASIL: Berhasil Sync!", 'console_log', 'success');
-                updateRowSuccess(kode);
-                refreshTaskStatus(kode);
-            } else {
-                logToConsole("ERROR: " + res.message, 'console_log', 'error');
-            }
-        });
-    }
+    $.post('<?= base_url() ?>/' + url, { kodebooking: kode, tanggal: tgl })
+    .done(function(res) {
+        $('#proc_spinner').hide(); 
+        $('#btnOkProcess').prop('disabled', false);
+        if(res.status === 'success') {
+            logToConsole("HASIL: Berhasil Sync!", 'console_log', 'success');
+            
+            // --- MODIFIKASI DISINI: UPDATE UI OTOMATIS ---
+            updateRowSuccess(kode);  // Mengubah tombol menjadi "UPDATED"
+            refreshTaskStatus(kode); // Mengisi Jam dan Dot Hijau secara otomatis
+            
+        } else {
+            logToConsole("ERROR: " + res.message, 'console_log', 'error');
+        }
+    });
+}
 
     async function confirmBatch() {
-        let selected = $('.check-item:checked');
-        if(selected.length === 0) return alert("Pilih data dulu!");
-        if(!confirm(`Proses ${selected.length} data terpilih?`)) return;
-        
-        new bootstrap.Modal(document.getElementById('modalBatch')).show();
-        $('#batchConsole').html(''); $('#btnFinishBatch').hide();
+    let selected = $('.check-item:checked');
+    if(selected.length === 0) return alert("Pilih data dulu!");
+    if(!confirm(`Proses ${selected.length} data terpilih?`)) return;
+    
+    new bootstrap.Modal(document.getElementById('modalBatch')).show();
+    $('#batchConsole').html(''); $('#btnFinishBatch').hide();
 
-        for (let i = 0; i < selected.length; i++) {
-            let el = $(selected[i]), kode = el.val(), tgl = el.data('tgl'), stts = el.data('stts');
-            let url = (stts === 'Sedang dilayani') ? 'laporan/selesai_partial_ajax' : 'laporan/selesai_full_ajax';
-            let percent = Math.round(((i+1) / selected.length) * 100);
-            $('#progressBar').css('width', percent + '%').text(percent + '%');
+    for (let i = 0; i < selected.length; i++) {
+        let el = $(selected[i]), kode = el.val(), tgl = el.data('tgl'), stts = el.data('stts');
+        let url = (stts === 'Sedang dilayani') ? 'laporan/selesai_partial_ajax' : 'laporan/selesai_full_ajax';
+        let percent = Math.round(((i+1) / selected.length) * 100);
+        $('#progressBar').css('width', percent + '%').text(percent + '%');
 
-            try {
-                const res = await $.post('<?= base_url() ?>/' + url, { kodebooking: kode, tanggal: tgl });
-                if(res.status === 'success') { 
-                    logToConsole(`[${kode}] SUCCESS`, 'batchConsole', 'success'); 
-                    updateRowSuccess(kode); 
-                    refreshTaskStatus(kode);
-                } else { 
-                    logToConsole(`[${kode}] FAILED: ${res.message}`, 'batchConsole', 'error'); 
-                }
-            } catch (err) { 
-                logToConsole(`[${kode}] API Error`, 'batchConsole', 'error'); 
+        try {
+            const res = await $.post('<?= base_url() ?>/' + url, { kodebooking: kode, tanggal: tgl });
+            if(res.status === 'success') { 
+                logToConsole(`[${kode}] SUCCESS`, 'batchConsole', 'success'); 
+                
+                // --- MODIFIKASI DISINI: UPDATE UI BARIS TERSEBUT ---
+                updateRowSuccess(kode); 
+                refreshTaskStatus(kode); // Jam akan langsung muncul tanpa refresh halaman
+                
+            } else { 
+                logToConsole(`[${kode}] FAILED: ${res.message}`, 'batchConsole', 'error'); 
             }
+        } catch (err) { 
+            logToConsole(`[${kode}] API Error`, 'batchConsole', 'error'); 
         }
-        $('#btnFinishBatch').show();
     }
+    $('#btnFinishBatch').show();
+}
 
-    // --- 6. UI TOOLS ---
+    // --- UI TOOLS ---
     function logToConsole(msg, targetId, type = 'normal') {
         let time = new Date().toLocaleTimeString();
         let css = type === 'error' ? 'console-error' : (type === 'success' ? 'console-success' : '');
@@ -518,29 +562,13 @@
     }
 
     function updateRowSuccess(kode) {
-        let safe = String(kode).replace(/\//g, '_');
-        $(`#btn_${safe}`).replaceWith('<span class="text-success small fw-bold"><i class="fas fa-check-circle"></i> UPDATED</span>');
-    }
-
-    function refreshTaskStatus(kodebooking) {
-        let safe = String(kodebooking).replace(/\//g, '_');
-        $(`[id^="time_${safe}_"]`).text('sync..');
-        $.post('<?= base_url("laporan/cek_status_task_lengkap") ?>', { kodebooking: kodebooking })
-        .done(function(res) {
-            for (let num in res) {
-                let dotEl = $(`#dot_${safe}_${num}`);
-                let timeEl = $(`#time_${safe}_${num}`);
-                if (res[num].status === 1) {
-                    dotEl.addClass('active');
-                    timeEl.text(res[num].waktu).addClass('text-success').removeClass('text-muted');
-                }
-            }
-        });
+        $(`#btn_${kode}`).replaceWith('<span class="text-success small fw-bold"><i class="fas fa-check-circle"></i> UPDATED</span>');
     }
 
     function resetUI() {
         stats = { sep: 0, tot_belum: 0, tot_selesai: 0, jkn_belum: 0, jkn_selesai: 0, mjkn_belum: 0, mjkn_selesai: 0, non_belum: 0, non_selesai: 0 };
-        updateStatsUI();
+        timeAccumulator = { tunggu: [], poli: [], farmasi: [], total: [] };
+        updateStatsUI(); updateTimeUI();
     }
 
     function updateStatsUI() {
@@ -562,49 +590,96 @@
     }
 
     function viewTask(kode) {
-    let kbook = String(kode).trim();
-    $('#view_kodebooking').text(kbook);
-    $('#modal_content_task').html('<div class="text-center p-5"><div class="spinner-border text-primary"></div></div>');
-    new bootstrap.Modal(document.getElementById('modalTask')).show();
+        $('#view_kodebooking').text(kode);
+        $('#modal_content_task').html('<div class="text-center p-5"><div class="spinner-border text-primary"></div></div>');
+        new bootstrap.Modal(document.getElementById('modalTask')).show();
+        $.post('<?= base_url("laporan/get_task_detail") ?>', { kodebooking: kode }).done(d => $('#modal_content_task').html(d));
+    }
 
-    // TAMBAHKAN _ajax DI BELAKANGNYA
-    $.post('<?= base_url("laporan/get_task_detail_ajax") ?>', { 
-        kodebooking: kbook 
-    })
-    .done(function(d) {
-        $('#modal_content_task').html(d);
-    })
-    .fail(function() {
-        $('#modal_content_task').html('<div class="alert alert-danger">Error 404: Endpoint tidak ditemukan.</div>');
-    });
-}
+    // Panggil ini setelah loop processDate selesai (dt > endDt)
+    function loadActualTimesFromBPJS() {
+            $('.task-time:contains("...")').each(function() {
+                let el = $(this);
+                let kbookAsli = el.data('booking'); // Mengambil data asli (ada slasnya)
+                let safeBooking = kbookAsli.replace(/\//g, '_'); // Untuk mencari ID
+                
+                if(el.data('loading-started')) return;
+                el.data('loading-started', true);
 
-    function updateCronDashboard() {
-        $.post('<?= base_url("laporan/get_cron_summary") ?>', function(res) {
-            $('#cron_stat_success').text(res.success);
-            $('#cron_stat_error').text(res.error);
-            $('#last_cron_check').text('Terakhir dicek: ' + new Date().toLocaleTimeString());
-            let feedHtml = '';
-            if (res.recent && res.recent.length > 0) {
-                res.recent.forEach(log => {
-                    let color = log.hasil_sync === 'success' ? 'text-success' : 'text-danger';
-                    feedHtml += `<div class="mb-1 border-bottom pb-1 small">
-                        <span class="fw-bold">[${log.created_at.split(' ')[1]}]</span> 
-                        Booking <b>${log.kodebooking}</b>: <span class="${color}">${log.hasil_sync.toUpperCase()}</span>
-                    </div>`;
+                $.post('<?= base_url("laporan/cek_status_task_lengkap") ?>', { kodebooking: kbookAsli })
+                .done(function(res) {
+                    for (let num in res) {
+                        // Cari elemen menggunakan ID yang sudah di-sanitize
+                        let dotEl = $(`#dot_${safeBooking}_${num}`);
+                        let timeEl = $(`#time_${safeBooking}_${num}`);
+                        
+                        if (res[num].status === 1) {
+                            dotEl.addClass('active');
+                            timeEl.text(res[num].waktu).addClass('text-success');
+                        } else {
+                            timeEl.text('--:--').addClass('text-muted');
+                        }
+                    }
                 });
-            } else {
-                feedHtml = '<div class="text-center py-2">Tidak ada aktivitas otomatis hari ini.</div>';
+            });
+        }
+
+    // --- FUNGSI REFRESH OTOMATIS SETELAH FIX ---
+    function refreshTaskStatus(kodebooking) {
+        let safeBooking = kodebooking.replace(/\//g, '_');
+        $(`[id^="time_${safeBooking}_"]`).text('sync..');
+
+        $.post('<?= base_url("laporan/cek_status_task_lengkap") ?>', { kodebooking: kodebooking })
+        .done(function(res) {
+            for (let num in res) {
+                let dotEl = $(`#dot_${safeBooking}_${num}`);
+                let timeEl = $(`#time_${safeBooking}_${num}`);
+                
+                if (res[num].status === 1) {
+                    dotEl.addClass('active');
+                    timeEl.text(res[num].waktu).addClass('text-success').removeClass('text-muted');
+                } else {
+                    dotEl.removeClass('active');
+                    timeEl.text('--:--').addClass('text-muted').removeClass('text-success');
+                }
             }
-            $('#cron_live_feed').html(feedHtml);
         });
     }
 
-    // --- 7. INITIALIZATION ---
-    $(document).ready(function() {
-        updateCronDashboard();
-        setInterval(updateCronDashboard, 60000);
+    function updateCronDashboard() {
+    $.post('<?= base_url("laporan/get_cron_summary") ?>', function(res) {
+        // Update Angka Statistik
+        $('#cron_stat_success').text(res.success);
+        $('#cron_stat_error').text(res.error);
+        $('#last_cron_check').text('Terakhir dicek: ' + new Date().toLocaleTimeString());
+
+        // Update Live Feed
+        let feedHtml = '';
+        if (res.recent.length > 0) {
+            res.recent.forEach(log => {
+                let color = log.hasil_sync === 'success' ? 'text-success' : 'text-danger';
+                let icon = log.hasil_sync === 'success' ? 'check-circle' : 'times-circle';
+                let time = log.created_at.split(' ')[1];
+                feedHtml += `<div class="mb-1 border-bottom pb-1">
+                    <span class="fw-bold text-dark">[${time}]</span> 
+                    <i class="fas fa-${icon} ${color} mx-1"></i> 
+                    Booking <span class="fw-bold">${log.kodebooking}</span>: 
+                    <span class="${color}">${log.hasil_sync.toUpperCase()}</span>
+                </div>`;
+            });
+        } else {
+            feedHtml = '<div class="text-center py-3">Belum ada aktivitas otomatis hari ini.</div>';
+        }
+        $('#cron_live_feed').html(feedHtml);
     });
+}
+
+// Jalankan saat halaman pertama dibuka
+$(document).ready(function() {
+    updateCronDashboard();
+    // Refresh otomatis setiap 60 detik
+    setInterval(updateCronDashboard, 60000);
+});
 </script>
 
 <?= $this->endSection() ?>

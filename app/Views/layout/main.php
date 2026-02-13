@@ -140,24 +140,30 @@ expand_less
         </div>
 
         <!-- Menu Keuangan -->
-        <div>
-            <a class="nav-link-custom menu-dropdown collapsed" data-bs-toggle="collapse" href="#menuKeuangan">
-                <i class="fas fa-hand-holding-dollar"></i> <span class="flex-grow-1">Keuangan</span>
-                <i class="fas fa-chevron-down small rotate-icon"></i>
-            </a>
-            <div class="collapse" id="menuKeuangan">
-                <ul class="sub-menu">
-                    <?php if(has_access('Rekap DPJP')): ?><li><a class="nav-link-custom" href="<?= base_url('laporan/rekap') ?>">Rekap DPJP</a></li><?php endif; ?>
-                    <?php if(has_access('Detail Tindakan')): ?><li><a class="nav-link-custom" href="<?= base_url('detailtindakan') ?>">Detail Tindakan</a></li><?php endif; ?>
-                    <?php if(has_access('Akomodasi Kamar')): ?><li><a class="nav-link-custom" href="<?= base_url('akomodasi') ?>">Akomodasi Kamar</a></li><?php endif; ?>
-                    <?php if(has_access('Pendapatan POS')): ?><li><a class="nav-link-custom" href="<?= base_url('pendapatan_rajal') ?>">Pendapatan POS</a></li><?php endif; ?>
-                    <?php if(has_access('Cek Ganda Billing')): ?><li><a class="nav-link-custom" href="<?= base_url('cekdouble') ?>">Cek Ganda Billing</a></li><?php endif; ?>
-                    <?php if(has_access('List Klaim BPJS')): ?><li><a class="nav-link-custom" href="<?= base_url('klaim') ?>">List Klaim BPJS</a></li><?php endif; ?>
-                    <?php if(has_access('Master Pegawai Jasa')): ?><li><a class="nav-link-custom" href="<?= base_url('pegawai') ?>">Master Pegawai Jasa</a></li><?php endif; ?>
-                    <?php if(has_access('Manajemen Gaji')): ?><li><a class="nav-link-custom" href="<?= base_url('gaji') ?>">Manajemen Gaji</a></li><?php endif; ?>
-                </ul>
-            </div>
-        </div>
+<div>
+    <a class="nav-link-custom menu-dropdown collapsed" data-bs-toggle="collapse" href="#menuKeuangan">
+        <i class="fas fa-hand-holding-dollar"></i> <span class="flex-grow-1">Keuangan</span>
+        <i class="fas fa-chevron-down small rotate-icon"></i>
+    </a>
+    <div class="collapse" id="menuKeuangan">
+        <ul class="sub-menu">
+            <?php if(has_access('Rekap DPJP')): ?><li><a class="nav-link-custom" href="<?= base_url('laporan/rekap') ?>">Rekap DPJP</a></li><?php endif; ?>
+            
+            <!-- TAMBAHKAN MENU INI -->
+            <?php if(has_access('Rekap Pendapatan')): ?>
+            <li><a class="nav-link-custom" href="<?= base_url('rekap_pendapatan') ?>">Rekap Pendapatan Total</a></li>
+            <?php endif; ?>
+            
+            <?php if(has_access('Detail Tindakan')): ?><li><a class="nav-link-custom" href="<?= base_url('detailtindakan') ?>">Detail Tindakan</a></li><?php endif; ?>
+            <?php if(has_access('Akomodasi Kamar')): ?><li><a class="nav-link-custom" href="<?= base_url('akomodasi') ?>">Akomodasi Kamar</a></li><?php endif; ?>
+            <?php if(has_access('Pendapatan POS')): ?><li><a class="nav-link-custom" href="<?= base_url('pendapatan_rajal') ?>">Pendapatan POS</a></li><?php endif; ?>
+            <?php if(has_access('Cek Ganda Billing')): ?><li><a class="nav-link-custom" href="<?= base_url('cekdouble') ?>">Cek Ganda Billing</a></li><?php endif; ?>
+            <?php if(has_access('List Klaim BPJS')): ?><li><a class="nav-link-custom" href="<?= base_url('klaim') ?>">List Klaim BPJS</a></li><?php endif; ?>
+            <?php if(has_access('Master Pegawai Jasa')): ?><li><a class="nav-link-custom" href="<?= base_url('pegawai') ?>">Master Pegawai Jasa</a></li><?php endif; ?>
+            <?php if(has_access('Manajemen Gaji')): ?><li><a class="nav-link-custom" href="<?= base_url('gaji') ?>">Manajemen Gaji</a></li><?php endif; ?>
+        </ul>
+    </div>
+</div>
 
         <?php if(has_access('Laporan Pending')): ?>
         <a href="<?= base_url('laporan/pending') ?>" class="nav-link-custom">

@@ -50,7 +50,9 @@ $routes->group('dashboardbpjs', function($routes) {
 });
 
 // --- 5. GROUP LAPORAN ---
+// --- 5. GROUP LAPORAN (VERSI PERBAIKAN) ---
 $routes->group('laporan', function($routes) {
+    // Rute GET (Halaman)
     $routes->get('/', 'Laporan::index'); 
     $routes->get('rekap', 'Laporan::rekap'); 
     $routes->get('pending', 'Laporan::pending');
@@ -63,12 +65,16 @@ $routes->group('laporan', function($routes) {
     $routes->get('view_logs', 'Laporan::view_logs'); 
     $routes->get('cron_auto_fix_tasks', 'Laporan::cron_auto_fix_tasks'); 
 
+    // Rute POST (AJAX) - Perhatikan: Prefix "laporan/" dihilangkan
     $routes->post('selesai_full_ajax', 'Laporan::selesai_full_ajax');
     $routes->post('selesai_partial_ajax', 'Laporan::selesai_partial_ajax');
     $routes->post('cek_bpjs', 'Laporan::cek_bpjs_ajax');
     $routes->post('get_total_sep', 'Laporan::get_total_sep_ajax');
     $routes->post('get_antrean_harian', 'Laporan::get_antrean_harian_ajax');
-    $routes->post('get_task_detail_ajax', 'Laporan::get_task_detail_ajax');
+    
+    // Perbaikan utama di sini:
+    $routes->post('get_task_detail', 'Laporan::get_task_detail'); 
+    
     $routes->post('update_task_bpjs', 'Laporan::update_task_bpjs_ajax');
     $routes->post('paksa_selesai', 'Laporan::paksa_selesai_ajax');
     $routes->post('get_monitor_data', 'Laporan::get_monitor_data_ajax'); 

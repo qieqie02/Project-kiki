@@ -466,7 +466,7 @@ class Laporan extends BaseController
     ]);
 }
 
-public function get_task_detail_ajax()
+public function get_task_detail()
 {
     $request = \Config\Services::request();
     $kodebooking = $request->getPost('kodebooking');
@@ -675,114 +675,124 @@ public function get_task_detail_ajax()
      * (Versi FIX: Memaksa kirim ulang Task 3 agar Task 4 valid)
      */
     private function runTaskSequence($kodebooking, $tgl_poli)
-    {
-        date_default_timezone_set('Asia/Jakarta');
-        $bpjs = new \App\Libraries\BpjsApi();
+{
+    date_default_timezone_set('Asia/Jakarta');
+    $bpjs = new \App\Libraries\BpjsApi('antrean');
 
-        // 1. Ambil Data Task Existing dari BPJS
-        $existingTasks = [];
-        $res = $bpjs->request('/antrean/getlisttask', 'POST', ['kodebooking' => $kodebooking]);
-        
-        if (isset($res['response']) && is_array($res['response'])) {
-            foreach ($res['response'] as $t) {
-                $raw = !empty($t['wakturs']) ? $t['wakturs'] : ($t['waktu'] ?? 0);
-                $ts = 0;
-                if (is_numeric($raw) && strlen((string)$raw) > 11) {
-                    $ts = floor($raw / 1000); 
-                } elseif (is_string($raw) && $raw != "") {
-                    $ts = strtotime($raw);    
-                }
-                
-                if ($ts > 0) {
-                    $jam_saja = date('H:i:s', $ts); 
-                    $ts_aligned = strtotime("$tgl_poli $jam_saja"); 
-                    $existingTasks[(int)$t['taskid']] = $ts_aligned;
+    // 1. Ambil Data Task Existing dari BPJS
+    $existingTasks = [];
+    $res = $bpjs->request('/antrean/getlisttask', 'POST', ['kodebooking' => $kodebooking]);
+    
+    $resMeta = $res['metadata'] ?? $res['metaData'] ?? null;
+    $resCode = $resMeta['code'] ?? 0;
 
-                    // Simpan data existing ke DB lokal
-                    $cekRegExist = $this->db->table('reg_periksa')->where('no_rawat', $kodebooking)->countAllResults();
-                    if ($cekRegExist > 0) {
-                        $this->db->table('referensi_mobilejkn_bpjs_taskid')->replace([
-                            'no_rawat' => $kodebooking,
-                            'taskid'   => (string)$t['taskid'],
-                            'waktu'    => date('Y-m-d H:i:s', $ts_aligned)
-                        ]);
-                    }
-                }
+    if ($resCode == 200 && isset($res['response']) && is_array($res['response'])) {
+        foreach ($res['response'] as $t) {
+            $raw = !empty($t['wakturs']) ? $t['wakturs'] : ($t['waktu'] ?? 0);
+            $ts = 0;
+            if (is_numeric($raw) && strlen((string)$raw) > 11) {
+                $ts = floor($raw / 1000); 
+            } elseif (is_string($raw) && $raw != "") {
+                $ts = strtotime($raw);    
             }
-        }
-
-        // 2. Tentukan Baseline Waktu
-        if (isset($existingTasks[3])) {
-            $currentTimePointer = $existingTasks[3];
-            $sumberWaktu = "Existing Task 3 BPJS";
-        } else {
-            $currentTimePointer = $this->getBestStartTime($kodebooking, $tgl_poli);
-            $sumberWaktu = "Estimasi Lokal";
-        }
-
-        $logs = ["Start Logic: $sumberWaktu (" . date('Y-m-d H:i:s', $currentTimePointer) . ")"];
-        $isBroken = false;
-
-        // 3. Loop Task 3 sampai 7
-        $tasks = [3, 4, 5, 6, 7];
-
-        foreach ($tasks as $id) {
-            $waktuKirim = 0;
-            $shouldSend = true;
-
-            if (isset($existingTasks[$id])) {
-                $currentTimePointer = $existingTasks[$id];
-                if ($id == 3) {
-                    $waktuKirim = $currentTimePointer;
-                    $logs[] = "T{$id} Found (Re-sending)...";
-                } else {
-                    $logs[] = "T{$id} Skipped (Existing) - " . date('H:i:s', $currentTimePointer);
-                    $shouldSend = false; 
-                }
-            } else {
-                $waktuKirim = $this->calculateNextTime($currentTimePointer, $id, $tgl_poli);
-                $currentTimePointer = $waktuKirim; 
-            }
-
-            if ($isBroken) continue;
-            if (!$shouldSend) continue;
             
-            $payload = [
-                "kodebooking" => $kodebooking,
-                "taskid"      => $id,
-                "waktu"       => (int)$waktuKirim * 1000 
-            ];
+            if ($ts > 0) {
+                $jam_saja = date('H:i:s', $ts); 
+                $ts_aligned = strtotime("$tgl_poli $jam_saja"); 
+                $existingTasks[(int)$t['taskid']] = $ts_aligned;
 
-            $apiRes = $bpjs->request('/antrean/updatewaktu', 'POST', $payload);
-            $msg = $apiRes['metadata']['message'] ?? 'Unknown Error';
-            $jamLog = date('Y-m-d H:i:s', $waktuKirim);
-
-            if ((isset($apiRes['metadata']['code']) && $apiRes['metadata']['code'] == 200) || 
-                (stripos($msg, 'sudah ada') !== false || stripos($msg, 'exist') !== false)) 
-            {
-                $logs[] = "T{$id} OK/Verified ($jamLog)";
+                // --- PROTEKSI FOREIGN KEY ---
                 $cekReg = $this->db->table('reg_periksa')->where('no_rawat', $kodebooking)->countAllResults();
-
                 if ($cekReg > 0) {
                     $this->db->table('referensi_mobilejkn_bpjs_taskid')->replace([
                         'no_rawat' => $kodebooking,
-                        'taskid'   => (string)$id,
-                        'waktu'    => $jamLog
+                        'taskid'   => (string)$t['taskid'],
+                        'waktu'    => date('Y-m-d H:i:s', $ts_aligned)
                     ]);
                 }
-                usleep(300000); 
-            } else {
-                $logs[] = "T{$id} FAILED: $msg ($jamLog)";
-                $isBroken = true; 
             }
-        } // <--- PENUTUP FOREACH (Tadi Anda kurang ini)
+        }
+    }
 
-        return [
-            'status'  => $isBroken ? 'error' : 'success',
-            'message' => $isBroken ? 'Proses terhenti karena error BPJS.' : 'Sinkronisasi Selesai.',
-            'debug'   => $logs
+    // 2. Tentukan Baseline Waktu
+    if (isset($existingTasks[3])) {
+        $currentTimePointer = $existingTasks[3];
+        $sumberWaktu = "Existing Task 3 BPJS";
+    } else {
+        $currentTimePointer = $this->getBestStartTime($kodebooking, $tgl_poli);
+        $sumberWaktu = "Estimasi Lokal";
+    }
+
+    $logs = ["Start Logic: $sumberWaktu (" . date('Y-m-d H:i:s', $currentTimePointer) . ")"];
+    $isBroken = false;
+    $lastErrorMsg = "";
+
+    // 3. Loop Task 3 sampai 7
+    $tasks = [3, 4, 5, 6, 7];
+
+    foreach ($tasks as $id) {
+        $waktuKirim = 0;
+        $shouldSend = true;
+
+        if (isset($existingTasks[$id])) {
+            $currentTimePointer = $existingTasks[$id];
+            if ($id == 3) {
+                $waktuKirim = $currentTimePointer;
+                $logs[] = "T{$id} Found (Verifying)...";
+            } else {
+                $logs[] = "T{$id} Skipped (Existing: " . date('H:i:s', $currentTimePointer) . ")";
+                $shouldSend = false; 
+            }
+        } else {
+            $waktuKirim = $this->calculateNextTime($currentTimePointer, $id, $tgl_poli);
+            $currentTimePointer = $waktuKirim; 
+        }
+
+        if (!$shouldSend) continue;
+        
+        $payload = [
+            "kodebooking" => $kodebooking,
+            "taskid"      => (int)$id,
+            "waktu"       => (int)($waktuKirim * 1000) 
         ];
-    } // <--- PENUTUP FUNGSI
+
+        $apiRes = $bpjs->request('/antrean/updatewaktu', 'POST', $payload);
+        
+        $meta = $apiRes['metadata'] ?? $apiRes['metaData'] ?? null;
+        $code = $meta['code'] ?? 0;
+        $msg  = $meta['message'] ?? 'Tidak ada respons';
+        $jamLog = date('Y-m-d H:i:s', $waktuKirim);
+
+        if ($code == 200 || stripos($msg, 'sudah ada') !== false || stripos($msg, 'exist') !== false) {
+            $logs[] = "T{$id} OK: $jamLog";
+            
+            // --- PROTEKSI FOREIGN KEY DISINI JUGA ---
+            $cekReg = $this->db->table('reg_periksa')->where('no_rawat', $kodebooking)->countAllResults();
+            if ($cekReg > 0) {
+                $this->db->table('referensi_mobilejkn_bpjs_taskid')->replace([
+                    'no_rawat' => $kodebooking,
+                    'taskid'   => (string)$id,
+                    'waktu'    => $jamLog
+                ]);
+            } else {
+                $logs[] = "T{$id} Cloud OK (Local DB Skipped - No Rawat belum ada)";
+            }
+            
+            usleep(200000); 
+        } else {
+            $logs[] = "T{$id} FAILED: $msg ($jamLog)";
+            $lastErrorMsg = $msg;
+            $isBroken = true; 
+            break; 
+        }
+    }
+
+    return [
+        'status'  => $isBroken ? 'error' : 'success',
+        'message' => $isBroken ? "Gagal di T{$id}: $lastErrorMsg" : 'Sinkronisasi Selesai.',
+        'debug'   => $logs
+    ];
+}
 
 
     /**
