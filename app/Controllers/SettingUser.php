@@ -2,88 +2,112 @@
 
 namespace App\Controllers;
 
-use App\Controllers\BaseController;
-use App\Models\SettingUserModel;
+use App\Models\UserModel;
+use App\Models\MenuModel;
+use App\Models\UserAccessModel;
 
 class SettingUser extends BaseController
 {
-    protected $model;
+    protected $userModel;
+    protected $menuModel;
+    protected $accessModel;
 
-    public function __construct()
-    {
-        $this->model = new SettingUserModel();
+    public function __construct() {
+        $this->userModel = new UserModel();
+        $this->menuModel = new MenuModel();
+        $this->accessModel = new UserAccessModel();
     }
 
     public function index()
     {
-        // Cek apakah user yg login adalah admin (opsional)
-        if(session()->get('role') != 'admin'){
-            return redirect()->to('/')->with('error', 'Akses Ditolak');
-        }
+        $userModel = new UserModel();
+        $menuModel = new MenuModel();
 
         $data = [
-            'title' => 'Manajemen User & Hak Akses',
-            'users' => $this->model->findAll(),
-            'menus' => $this->model->getAllMenus() // Untuk modal setting akses
+            'title' => 'Manajemen User',
+            'users' => $userModel->findAll(),
+            'menus' => $menuModel->orderBy('category', 'ASC')->findAll()
         ];
+
         return view('setting/users', $data);
     }
 
     public function save()
     {
         $id = $this->request->getPost('id');
-        $username = $this->request->getPost('username');
-        $password = $this->request->getPost('password');
-        $nama = $this->request->getPost('nama');
-        $role = $this->request->getPost('role');
-
+        
+        // Ambil data dari input
         $data = [
-            'username' => $username,
-            'nama' => $nama,
-            'role' => $role
+            'username' => $this->request->getPost('username'),
+            'nama'     => $this->request->getPost('nama'),
+            'role'     => $this->request->getPost('role'),
         ];
 
-        // Jika password diisi, hash dan update. Jika kosong, abaikan (untuk edit).
+        // Cek apakah password diisi (untuk update, password boleh kosong)
+        $password = $this->request->getPost('password');
         if (!empty($password)) {
             $data['password'] = password_hash($password, PASSWORD_DEFAULT);
         }
 
-        if (empty($id)) {
-            $this->model->insert($data);
-        } else {
-            $this->model->update($id, $data);
+        // VALIDASI: Pastikan $data tidak kosong sebelum dikirim ke Model
+        if (empty($data)) {
+            return redirect()->back()->with('error', 'Tidak ada data yang diubah');
         }
 
-        return redirect()->to('setting/users')->with('success', 'Data berhasil disimpan.');
+        if ($id) {
+            // Proses Update
+            // Pastikan 'id' ada nilainya dan tidak kosong
+            $this->userModel->update($id, $data);
+            session()->setFlashdata('success', 'User berhasil diupdate');
+        } else {
+            // Proses Insert
+            $this->userModel->insert($data);
+            session()->setFlashdata('success', 'User berhasil ditambahkan');
+        }
+
+        return redirect()->to(base_url('setting/users'));
     }
 
     public function delete()
     {
         $id = $this->request->getPost('id');
-        $this->model->delete($id);
-        return redirect()->to('setting/users')->with('success', 'User dihapus.');
+        $this->userModel->delete($id);
+        // Hapus juga aksesnya
+        $this->accessModel->where('user_id', $id)->delete();
+        
+        session()->setFlashdata('success', 'User berhasil dihapus');
+        return redirect()->to(base_url('setting/users'));
     }
 
-    // AJAX: Ambil daftar akses user untuk ditampilkan di checkbox modal
     public function getAccess()
     {
-        $user_id = $this->request->getPost('user_id');
-        $access = $this->model->getUserAccess($user_id);
+        $userId = $this->request->getPost('user_id');
+        $access = $this->accessModel->where('user_id', $userId)->findAll();
         
-        // Ambil ID menunya saja
-        $menu_ids = array_column($access, 'menu_id');
+        // Ambil hanya ID menunya saja
+        $menuIds = array_column($access, 'menu_id');
         
-        return $this->response->setJSON($menu_ids);
+        return $this->response->setJSON($menuIds);
     }
 
-    // AJAX: Simpan Akses
     public function saveAccess()
     {
-        $user_id = $this->request->getPost('user_id');
-        $menu_ids = $this->request->getPost('menu_ids'); // Array dari checkbox
+        $userId = $this->request->getPost('user_id');
+        $menuIds = $this->request->getPost('menu_ids'); // Berupa array
 
-        $this->model->updateUserAccess($user_id, $menu_ids);
-        
+        // Hapus akses lama
+        $this->accessModel->where('user_id', $userId)->delete();
+
+        // Simpan akses baru
+        if (!empty($menuIds)) {
+            foreach ($menuIds as $mId) {
+                $this->accessModel->insert([
+                    'user_id' => $userId,
+                    'menu_id' => $mId
+                ]);
+            }
+        }
+
         return $this->response->setJSON(['status' => 'success']);
     }
 }

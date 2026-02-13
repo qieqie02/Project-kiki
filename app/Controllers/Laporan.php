@@ -19,7 +19,7 @@ class Laporan extends BaseController
 
     public function index()
     {
-        $request = \Config\Services::request();
+        $request   = \Config\Services::request();
         $tgl_awal  = $request->getGet('tgl_awal') ?? date('Y-m-01');
         $tgl_akhir = $request->getGet('tgl_akhir') ?? date('Y-m-d');
         $kategori  = $request->getGet('kategori');
@@ -31,23 +31,27 @@ class Laporan extends BaseController
         $builder->join('data_klaim dk', 'bs.no_sep = dk.no_sep');
         $builder->where("bs.tglsep BETWEEN '$tgl_awal' AND '$tgl_akhir'");
 
-        if ($kategori) $builder->where('bs.jnspelayanan', $kategori);
-        if ($dokter) $builder->where('bs.nmdpdjp', $dokter);
+        if ($kategori) {
+            $builder->where('bs.jnspelayanan', $kategori);
+        }
+        if ($dokter) {
+            $builder->where('bs.nmdpdjp', $dokter);
+        }
         if ($keyword) {
             $builder->groupStart()
                 ->like('bs.no_sep', $keyword)
                 ->orLike('bs.no_rawat', $keyword)
                 ->orLike('bs.nama_pasien', $keyword)
-            ->groupEnd();
+                ->groupEnd();
         }
 
         $builder->orderBy('bs.tglsep ASC, bs.no_sep ASC');
-        
+
         $data = [
-            'title'     => 'Laporan Komparasi Detail',
-            'laporan'   => $builder->get()->getResultArray(),
-            'list_dok'  => $this->getDokterList(),
-            'filter'    => compact('tgl_awal', 'tgl_akhir', 'kategori', 'dokter', 'keyword')
+            'title'    => 'Laporan Komparasi Detail',
+            'laporan'  => $builder->get()->getResultArray(),
+            'list_dok' => $this->getDokterList(),
+            'filter'   => compact('tgl_awal', 'tgl_akhir', 'kategori', 'dokter', 'keyword')
         ];
 
         return view('laporan/index', $data);
@@ -55,7 +59,7 @@ class Laporan extends BaseController
 
     public function rekap()
     {
-        $request = \Config\Services::request();
+        $request   = \Config\Services::request();
         $tgl_awal  = $request->getGet('tgl_awal') ?? date('Y-m-01');
         $tgl_akhir = $request->getGet('tgl_akhir') ?? date('Y-m-d');
         $kategori  = $request->getGet('kategori');
@@ -67,8 +71,12 @@ class Laporan extends BaseController
         $builder->where("bs.tglsep BETWEEN '$tgl_awal' AND '$tgl_akhir'");
         $builder->where("bs.nmdpdjp !=", "");
 
-        if ($kategori) $builder->where('bs.jnspelayanan', $kategori);
-        if ($dokter) $builder->where('bs.nmdpdjp', $dokter);
+        if ($kategori) {
+            $builder->where('bs.jnspelayanan', $kategori);
+        }
+        if ($dokter) {
+            $builder->where('bs.nmdpdjp', $dokter);
+        }
 
         $builder->groupBy('bs.nmdpdjp, bs.jnspelayanan');
         $builder->orderBy('total_selisih DESC');
@@ -85,7 +93,7 @@ class Laporan extends BaseController
 
     public function pending()
     {
-        $request = \Config\Services::request();
+        $request   = \Config\Services::request();
         $tgl_awal  = $request->getGet('tgl_awal') ?? date('Y-m-01');
         $tgl_akhir = $request->getGet('tgl_akhir') ?? date('Y-m-d');
         $kategori  = $request->getGet('kategori');
@@ -94,14 +102,16 @@ class Laporan extends BaseController
         $builder->select('bs.*, dk.biaya_rs, dk.no_sep AS cek_sep_klaim');
         $builder->join('data_klaim dk', 'bs.no_sep = dk.no_sep', 'left');
         $builder->where("bs.tglsep BETWEEN '$tgl_awal' AND '$tgl_akhir'");
-        
-        $builder->groupStart()
-                ->where('dk.no_sep', NULL)
-                ->orWhere('dk.biaya_rs', 0)
-                ->orWhere('dk.biaya_rs', NULL)
-        ->groupEnd();
 
-        if ($kategori) $builder->where('bs.jnspelayanan', $kategori);
+        $builder->groupStart()
+            ->where('dk.no_sep', NULL)
+            ->orWhere('dk.biaya_rs', 0)
+            ->orWhere('dk.biaya_rs', NULL)
+            ->groupEnd();
+
+        if ($kategori) {
+            $builder->where('bs.jnspelayanan', $kategori);
+        }
 
         $builder->orderBy('bs.tglsep ASC');
 
@@ -116,7 +126,7 @@ class Laporan extends BaseController
 
     public function penyakit()
     {
-        $request = \Config\Services::request();
+        $request   = \Config\Services::request();
         $tgl_awal  = $request->getGet('tgl_awal') ?? date('Y-m-01');
         $tgl_akhir = $request->getGet('tgl_akhir') ?? date('Y-m-d');
         $kategori  = $request->getGet('kategori');
@@ -130,18 +140,22 @@ class Laporan extends BaseController
             SUM(CASE WHEN jnspelayanan = '2' THEN 1 ELSE 0 END) as rajal
         ");
         $builder->where("tglsep BETWEEN '$tgl_awal' AND '$tgl_akhir'");
-        $builder->where("diagawal !=", ""); 
-        if ($kategori) $builder->where('jnspelayanan', $kategori);
+        $builder->where("diagawal !=", "");
 
-        $builder->groupBy('diagawal'); 
+        if ($kategori) {
+            $builder->where('jnspelayanan', $kategori);
+        }
+
+        $builder->groupBy('diagawal');
         $builder->orderBy('jumlah', 'DESC');
         $builder->limit(10);
 
         $hasil = $builder->get()->getResultArray();
 
-        $chart_labels = []; $chart_data = [];
-        foreach($hasil as $row) {
-            $chart_labels[] = $row['diagawal']; 
+        $chart_labels = [];
+        $chart_data   = [];
+        foreach ($hasil as $row) {
+            $chart_labels[] = $row['diagawal'];
             $chart_data[]   = $row['jumlah'];
         }
 
@@ -158,7 +172,7 @@ class Laporan extends BaseController
 
     public function kunjungan()
     {
-        $request = \Config\Services::request();
+        $request   = \Config\Services::request();
         $tgl_awal  = $request->getGet('tgl_awal') ?? date('Y-m-01');
         $tgl_akhir = $request->getGet('tgl_akhir') ?? date('Y-m-d');
         $kd_dokter = $request->getGet('kd_dokter');
@@ -171,36 +185,44 @@ class Laporan extends BaseController
         $builder->where("rp.tgl_registrasi BETWEEN '$tgl_awal' AND '$tgl_akhir'");
         $builder->where('rp.stts', 'Sudah');
 
-        if ($kd_dokter) $builder->where('rp.kd_dokter', $kd_dokter);
-        if ($kd_poli) $builder->where('rp.kd_poli', $kd_poli);
+        if ($kd_dokter) {
+            $builder->where('rp.kd_dokter', $kd_dokter);
+        }
+        if ($kd_poli) {
+            $builder->where('rp.kd_poli', $kd_poli);
+        }
 
         $builder->groupBy(['rp.kd_dokter', 'rp.kd_poli']);
         $builder->orderBy('jumlah_pasien', 'DESC');
-        
+
         $hasil = $builder->get()->getResultArray();
 
         $list_dokter = $this->db->query("SELECT kd_dokter, nm_dokter FROM dokter WHERE status='1' ORDER BY nm_dokter ASC")->getResultArray();
         $list_poli   = $this->db->query("SELECT kd_poli, nm_poli FROM poliklinik WHERE status='1' ORDER BY nm_poli ASC")->getResultArray();
 
-        $chart_labels = []; $chart_data = []; $temp_chart = [];
-        foreach($hasil as $r) {
-            if(!isset($temp_chart[$r['nm_dokter']])) $temp_chart[$r['nm_dokter']] = 0;
+        $chart_labels = [];
+        $chart_data   = [];
+        $temp_chart   = [];
+
+        foreach ($hasil as $r) {
+            if (!isset($temp_chart[$r['nm_dokter']])) $temp_chart[$r['nm_dokter']] = 0;
             $temp_chart[$r['nm_dokter']] += $r['jumlah_pasien'];
         }
+
         $temp_chart = array_slice($temp_chart, 0, 10);
-        foreach($temp_chart as $nama => $jml) {
+        foreach ($temp_chart as $nama => $jml) {
             $chart_labels[] = substr($nama, 0, 15) . '...';
-            $chart_data[] = $jml;
+            $chart_data[]   = $jml;
         }
 
         $data = [
-            'title'       => 'Monitoring Kinerja Dokter',
-            'kunjungan'   => $hasil,
-            'list_dokter' => $list_dokter,
-            'list_poli'   => $list_poli,
-            'filter'      => compact('tgl_awal', 'tgl_akhir', 'kd_dokter', 'kd_poli'),
-            'chart_labels'=> json_encode($chart_labels),
-            'chart_data'  => json_encode($chart_data)
+            'title'        => 'Monitoring Kinerja Dokter',
+            'kunjungan'    => $hasil,
+            'list_dokter'  => $list_dokter,
+            'list_poli'    => $list_poli,
+            'filter'       => compact('tgl_awal', 'tgl_akhir', 'kd_dokter', 'kd_poli'),
+            'chart_labels' => json_encode($chart_labels),
+            'chart_data'   => json_encode($chart_data)
         ];
 
         return view('laporan/kunjungan', $data);
@@ -208,7 +230,7 @@ class Laporan extends BaseController
 
     public function kepatuhan()
     {
-        $request = \Config\Services::request();
+        $request   = \Config\Services::request();
         $tgl_awal  = $request->getGet('tgl_awal') ?? date('Y-m-01');
         $tgl_akhir = $request->getGet('tgl_akhir') ?? date('Y-m-d');
         $kd_dokter = $request->getGet('kd_dokter');
@@ -224,8 +246,12 @@ class Laporan extends BaseController
         $builder->where('rp.status_lanjut', 'Ralan');
         $builder->where('rp.stts', 'Sudah');
 
-        if ($kd_dokter) $builder->where('rp.kd_dokter', $kd_dokter);
-        if ($kd_poli) $builder->where('rp.kd_poli', $kd_poli);
+        if ($kd_dokter) {
+            $builder->where('rp.kd_dokter', $kd_dokter);
+        }
+        if ($kd_poli) {
+            $builder->where('rp.kd_poli', $kd_poli);
+        }
 
         $builder->groupBy(['rp.kd_dokter', 'rp.kd_poli']);
         $builder->orderBy('total_pasien', 'DESC');
@@ -234,30 +260,34 @@ class Laporan extends BaseController
         $list_dokter = $this->db->query("SELECT kd_dokter, nm_dokter FROM dokter WHERE status='1' ORDER BY nm_dokter ASC")->getResultArray();
         $list_poli   = $this->db->query("SELECT kd_poli, nm_poli FROM poliklinik WHERE status='1' ORDER BY nm_poli ASC")->getResultArray();
 
-        $chart_labels = []; $chart_rate = []; $temp_dok = [];
-        foreach($hasil as $r) {
+        $chart_labels = [];
+        $chart_rate   = [];
+        $temp_dok     = [];
+
+        foreach ($hasil as $r) {
             $key = $r['nm_dokter'];
-            if(!isset($temp_dok[$key])) $temp_dok[$key] = ['pasien' => 0, 'soap' => 0];
+            if (!isset($temp_dok[$key])) $temp_dok[$key] = ['pasien' => 0, 'soap' => 0];
             $temp_dok[$key]['pasien'] += $r['total_pasien'];
             $temp_dok[$key]['soap']   += $r['total_soap'];
         }
+
         $i = 0;
-        foreach($temp_dok as $nama => $val) {
-            if($i >= 10) break;
-            $persen = ($val['pasien'] > 0) ? ($val['soap'] / $val['pasien']) * 100 : 0;
+        foreach ($temp_dok as $nama => $val) {
+            if ($i >= 10) break;
+            $persen         = ($val['pasien'] > 0) ? ($val['soap'] / $val['pasien']) * 100 : 0;
             $chart_labels[] = substr($nama, 0, 15);
             $chart_rate[]   = round($persen, 1);
             $i++;
         }
 
         $data = [
-            'title'       => 'Kepatuhan E-RM Rawat Jalan',
-            'kepatuhan'   => $hasil,
-            'list_dokter' => $list_dokter,
-            'list_poli'   => $list_poli,
-            'filter'      => compact('tgl_awal', 'tgl_akhir', 'kd_dokter', 'kd_poli'),
-            'chart_labels'=> json_encode($chart_labels),
-            'chart_rate'  => json_encode($chart_rate)
+            'title'        => 'Kepatuhan E-RM Rawat Jalan',
+            'kepatuhan'    => $hasil,
+            'list_dokter'  => $list_dokter,
+            'list_poli'    => $list_poli,
+            'filter'       => compact('tgl_awal', 'tgl_akhir', 'kd_dokter', 'kd_poli'),
+            'chart_labels' => json_encode($chart_labels),
+            'chart_rate'   => json_encode($chart_rate)
         ];
 
         return view('laporan/kepatuhan_ralan', $data);
@@ -265,7 +295,7 @@ class Laporan extends BaseController
 
     public function taskid()
     {
-        $request = \Config\Services::request();
+        $request   = \Config\Services::request();
         $tgl_awal  = $request->getGet('tgl_awal') ?? date('Y-m-d');
         $tgl_akhir = $request->getGet('tgl_akhir') ?? date('Y-m-d');
         $keyword   = $request->getGet('keyword');
@@ -286,8 +316,8 @@ class Laporan extends BaseController
             JOIN dokter d ON rp.kd_dokter = d.kd_dokter
             WHERE ref.tanggalperiksa BETWEEN '$tgl_awal' AND '$tgl_akhir'
         ";
-        
-        if($keyword) {
+
+        if ($keyword) {
             $sql = "SELECT * FROM ($sql) as gabungan WHERE kodebooking LIKE '%$keyword%' OR nm_pasien LIKE '%$keyword%'";
         }
 
@@ -304,12 +334,12 @@ class Laporan extends BaseController
 
     public function cek_bpjs_ajax()
     {
-        $request = \Config\Services::request();
+        $request     = \Config\Services::request();
         $kodebooking = $request->getPost('kodebooking');
 
-        if(empty($kodebooking)) return $this->response->setJSON(['status' => 'error']);
+        if (empty($kodebooking)) return $this->response->setJSON(['status' => 'error']);
 
-        $bpjs = new \App\Libraries\BpjsApi();
+        $bpjs   = new \App\Libraries\BpjsApi();
         $apiRes = $bpjs->request('/antrean/getlisttask', 'POST', ['kodebooking' => $kodebooking]);
 
         $result = [
@@ -319,11 +349,11 @@ class Laporan extends BaseController
         if (isset($apiRes['metadata']['code']) && $apiRes['metadata']['code'] == 200) {
             $taskList = $apiRes['response'];
             if (is_array($taskList)) {
-                $lastTask = end($taskList); 
+                $lastTask = end($taskList);
                 $result['taskid']   = $lastTask['taskid'];
                 $result['taskname'] = $lastTask['taskname'];
-                if(isset($lastTask['wakturs']) && is_numeric($lastTask['wakturs'])) $result['wakturs'] = date('H:i:s', $lastTask['wakturs']/1000);
-                if(isset($lastTask['waktu']) && is_numeric($lastTask['waktu'])) $result['waktu'] = date('H:i:s', strtotime($lastTask['waktu']));
+                if (isset($lastTask['wakturs']) && is_numeric($lastTask['wakturs'])) $result['wakturs'] = date('H:i:s', $lastTask['wakturs'] / 1000);
+                if (isset($lastTask['waktu']) && is_numeric($lastTask['waktu'])) $result['waktu'] = date('H:i:s', strtotime($lastTask['waktu']));
             }
         } else {
             $result['taskname'] = $apiRes['metadata']['message'] ?? 'Gagal';
@@ -339,7 +369,7 @@ class Laporan extends BaseController
     public function antrean_harian()
     {
         $data = [
-            'title' => 'Monitoring Antrean Per Tanggal (MJKN)',
+            'title'  => 'Monitoring Antrean Per Tanggal (MJKN)',
             'filter' => [
                 'tgl_awal'  => date('Y-m-d'),
                 'tgl_akhir' => date('Y-m-d'),
@@ -377,117 +407,129 @@ class Laporan extends BaseController
     }
 
     public function get_antrean_harian_ajax()
-    {
-        $request = \Config\Services::request();
-        $tanggal = $request->getPost('tanggal'); 
-        if(empty($tanggal)) $tanggal = date('Y-m-d');
+{
+    $request = \Config\Services::request();
+    $tanggal = $request->getPost('tanggal');
+    if (empty($tanggal)) $tanggal = date('Y-m-d');
 
-        $bpjs = new \App\Libraries\BpjsApi();
-        $endpoint = "/antrean/pendaftaran/tanggal/" . $tanggal;
-        $apiRes = $bpjs->request($endpoint, 'GET');
+    $bpjs     = new \App\Libraries\BpjsApi('antrean'); 
+    $endpoint = "/antrean/pendaftaran/tanggal/" . $tanggal;
+    $apiRes   = $bpjs->request($endpoint, 'GET');
 
-        $rows = [];
-        if (isset($apiRes['metadata']['code']) && $apiRes['metadata']['code'] == 200) {
-            $listData = $apiRes['response'];
+    $rows = [];
+    $meta = $apiRes['metadata'] ?? $apiRes['metaData'] ?? null;
+    $code = $meta['code'] ?? 500;
+
+    if ($code == 200) {
+        $listData = $apiRes['response'];
+        
+        // Eager Loading Task ID dari DB Lokal
+        $allBookings = array_column($listData, 'kodebooking');
+        $lokalTasks = [];
+        if (!empty($allBookings)) {
+            $dbTasks = $this->db->table('referensi_mobilejkn_bpjs_taskid')
+                ->whereIn('no_rawat', $allBookings)
+                ->get()->getResultArray();
+            foreach ($dbTasks as $bt) {
+                $lokalTasks[$bt['no_rawat']]['task' . $bt['taskid']] = $bt['waktu'];
+            }
+        }
+
+        foreach ($listData as $item) {
+            $kbook = $item['kodebooking'];
+            $t = $lokalTasks[$kbook] ?? [];
             
-            // 1. Ambil semua kodebooking dari hasil BPJS
-            $allBookings = array_column($listData, 'kodebooking');
-
-            // 2. Tarik data TaskID dari DB lokal untuk semua booking tersebut sekaligus (Eager Loading)
-            $lokalTasks = [];
-            if (!empty($allBookings)) {
-                $dbTasks = $this->db->table('referensi_mobilejkn_bpjs_taskid')
-                    ->whereIn('no_rawat', $allBookings)
-                    ->get()->getResultArray();
-                
-                // Kelompokkan hasil berdasarkan no_rawat
-                foreach ($dbTasks as $bt) {
-                    $lokalTasks[$bt['no_rawat']]['task' . $bt['taskid']] = $bt['waktu'];
-                }
-            }
-
-            foreach ($listData as $item) {
-                $kbook = $item['kodebooking'];
-                $stts  = $item['status'] ?? '';
-                
-                // Ambil waktu dari hasil mapping DB lokal
-                $t = $lokalTasks[$kbook] ?? [];
-
-                $rows[] = [
-                    'kodebooking' => $kbook,
-                    'tanggal'      => $item['tanggal'] ?? '-',
-                    'kodepoli'     => $item['kodepoli'] ?? '-',
-                    'kodedokter'   => $item['kodedokter'] ?? '-',
-                    'norekammedis' => $item['norekammedis'] ?? '-',
-                    'sumberdata'   => $item['sumberdata'] ?? '-',
-                    'ispeserta'    => $item['ispeserta'] ?? 'false',
-                    'noantrean'    => $item['noantrean'] ?? '-',
-                    'estimasidilayani' => isset($item['estimasidilayani']) ? date('H:i', $item['estimasidilayani']/1000) : '-',
-                    'status'       => $stts,
-                    
-                    // Data waktu dari DB lokal untuk perhitungan rata-rata di Frontend
-                    'waktutask1'   => $t['task1'] ?? '-',
-                    'waktutask3'   => $t['task3'] ?? '-',
-                    'waktutask4'   => $t['task4'] ?? '-',
-                    'waktutask5'   => $t['task5'] ?? '-',
-                    'waktutask6'   => $t['task6'] ?? '-',
-                    'waktutask7'   => $t['task7'] ?? '-',
-                ];
-            }
+            $rows[] = [
+                'kodebooking'  => $kbook,
+                'tanggal'      => $item['tanggal'] ?? '-',
+                'kodepoli'     => $item['kodepoli'] ?? '-',
+                'kodedokter'   => $item['kodedokter'] ?? '-',
+                'norekammedis' => $item['norekammedis'] ?? '-',
+                'noantrean'    => $item['noantrean'] ?? '-',
+                'sumberdata'   => $item['sumberdata'] ?? '-', // WAJIB ADA
+                'ispeserta'    => $item['ispeserta'] ?? 'false', // WAJIB ADA
+                'status'       => $item['status'] ?? '',
+                'estimasidilayani' => isset($item['estimasidilayani']) ? date('H:i', $item['estimasidilayani'] / 1000) : '-',
+                // Tambahkan data waktu untuk hitung rata-rata jika perlu
+                'waktutask3'   => $t['task3'] ?? '-',
+                'waktutask4'   => $t['task4'] ?? '-',
+                'waktutask5'   => $t['task5'] ?? '-',
+                'waktutask6'   => $t['task6'] ?? '-',
+                'waktutask7'   => $t['task7'] ?? '-',
+            ];
         }
-
-        return $this->response->setJSON([
-            'metadata' => $apiRes['metadata'] ?? ['code' => 500],
-            'rows'     => $rows
-        ]);
     }
 
-    public function get_task_detail_ajax()
-    {
-        $request = \Config\Services::request();
-        $kodebooking = $request->getPost('kodebooking');
+    return $this->response->setJSON([
+        'metadata' => $meta,
+        'rows' => $rows
+    ]);
+}
 
-        if(empty($kodebooking)) return "Kode Booking Kosong";
+public function get_task_detail_ajax()
+{
+    $request = \Config\Services::request();
+    $kodebooking = $request->getPost('kodebooking');
 
-        $bpjs = new \App\Libraries\BpjsApi();
-        $apiRes = $bpjs->request('/antrean/getlisttask', 'POST', ['kodebooking' => $kodebooking]);
+    if(empty($kodebooking)) return "Kode Booking Kosong";
 
-        $html = '<div class="alert alert-danger">Data Task ID tidak ditemukan.</div>';
+    // Gunakan service 'antrean'
+    $bpjs = new \App\Libraries\BpjsApi('antrean');
+    $apiRes = $bpjs->request('/antrean/getlisttask', 'POST', ['kodebooking' => $kodebooking]);
 
-        if (isset($apiRes['metadata']['code']) && $apiRes['metadata']['code'] == 200) {
-            $tasks = $apiRes['response'];
-            if (is_array($tasks) && count($tasks) > 0) {
-                $html = '<table class="table table-bordered table-sm table-striped table-hover">';
-                $html .= '<thead class="table-dark text-center"><tr><th width="5%">ID</th><th>Nama Task</th><th width="20%">Waktu RS</th><th width="20%">Waktu BPJS</th></tr></thead><tbody>';
-                
-                foreach ($tasks as $t) {
-                    $waktuRS = '-';
-                    $rawRS = $t['wakturs'] ?? 0;
-                    if(is_numeric($rawRS) && $rawRS > 0) {
-                        $waktuRS = date('d-m-Y H:i:s', floor($rawRS / 1000));
-                    } elseif(is_string($rawRS) && strtotime($rawRS)) {
-                        $waktuRS = $rawRS; 
+    $html = '';
+
+    // Handle Metadata (Support metadata atau metaData)
+    $meta = $apiRes['metadata'] ?? $apiRes['metaData'] ?? null;
+    $code = $meta['code'] ?? 500;
+
+    if ($code == 200) {
+        $tasks = $apiRes['response'] ?? [];
+        if (is_array($tasks) && count($tasks) > 0) {
+            $html = '<div class="table-responsive"><table class="table table-bordered table-sm table-striped">';
+            $html .= '<thead class="table-dark text-center"><tr><th width="5%">ID</th><th>Nama Task</th><th>Waktu RS</th><th>Waktu BPJS</th></tr></thead><tbody>';
+            
+            foreach ($tasks as $t) {
+                // --- PROTEKSI WAKTU RS ---
+                $rawRS = $t['wakturs'] ?? 0;
+                $wRS = '-';
+                if (!empty($rawRS)) {
+                    // Cek apakah isinya angka (untuk dibagi 1000) atau string tanggal
+                    if (is_numeric($rawRS)) {
+                        $wRS = date('H:i:s', floor($rawRS / 1000));
+                    } else {
+                        // Jika sudah format tanggal "2026-01-01 13:00:00", ambil jamnya saja
+                        $wRS = (strlen($rawRS) > 10) ? substr($rawRS, 11, 8) : $rawRS;
                     }
-
-                    $waktuBPJS = '-';
-                    $rawBPJS = $t['waktu'] ?? 0;
-                    if(is_numeric($rawBPJS) && $rawBPJS > 0) {
-                        $waktuBPJS = date('d-m-Y H:i:s', floor($rawBPJS / 1000));
-                    } elseif(is_string($rawBPJS) && strtotime($rawBPJS)) {
-                        $waktuBPJS = $rawBPJS;
-                    }
-
-                    $html .= "<tr><td class='text-center fw-bold'>{$t['taskid']}</td><td>{$t['taskname']}</td><td class='text-center'>{$waktuRS}</td><td class='text-center'>{$waktuBPJS}</td></tr>";
                 }
-                $html .= '</tbody></table>';
-            }
-        } else {
-            $msg = $apiRes['metadata']['message'] ?? 'Gagal mengambil data';
-            $html = '<div class="alert alert-warning">'.$msg.'</div>';
-        }
 
-        return $this->response->setBody($html);
+                // --- PROTEKSI WAKTU BPJS ---
+                $rawBPJS = $t['waktu'] ?? 0;
+                $wBPJS = '-';
+                if (!empty($rawBPJS)) {
+                    if (is_numeric($rawBPJS)) {
+                        $wBPJS = date('H:i:s', floor($rawBPJS / 1000));
+                    } else {
+                        $wBPJS = (strlen($rawBPJS) > 10) ? substr($rawBPJS, 11, 8) : $rawBPJS;
+                    }
+                }
+
+                $html .= "<tr>
+                            <td class='text-center fw-bold'>{$t['taskid']}</td>
+                            <td>{$t['taskname']}</td>
+                            <td class='text-center'>{$wRS}</td>
+                            <td class='text-center'>{$wBPJS}</td>
+                          </tr>";
+            }
+            $html .= '</tbody></table></div>';
+        }
+    } else {
+        $msg = $meta['message'] ?? 'Gagal mengambil data dari BPJS';
+        $html = '<div class="alert alert-warning">' . $msg . '</div>';
     }
+
+    return $this->response->setBody($html);
+}
 
     public function update_task_bpjs_ajax()
     {
@@ -643,7 +685,6 @@ class Laporan extends BaseController
         
         if (isset($res['response']) && is_array($res['response'])) {
             foreach ($res['response'] as $t) {
-                // Perbaikan: Utamakan Waktu RS (wakturs) sebagai baseline
                 $raw = !empty($t['wakturs']) ? $t['wakturs'] : ($t['waktu'] ?? 0);
                 $ts = 0;
                 if (is_numeric($raw) && strlen((string)$raw) > 11) {
@@ -657,12 +698,15 @@ class Laporan extends BaseController
                     $ts_aligned = strtotime("$tgl_poli $jam_saja"); 
                     $existingTasks[(int)$t['taskid']] = $ts_aligned;
 
-                    // --- OPSIONAL: Simpan data yang sudah ada di BPJS ke DB lokal jika belum ada ---
-                    $this->db->table('referensi_mobilejkn_bpjs_taskid')->replace([
-                        'no_rawat' => $kodebooking,
-                        'taskid'   => (string)$t['taskid'],
-                        'waktu'    => date('Y-m-d H:i:s', $ts_aligned)
-                    ]);
+                    // Simpan data existing ke DB lokal
+                    $cekRegExist = $this->db->table('reg_periksa')->where('no_rawat', $kodebooking)->countAllResults();
+                    if ($cekRegExist > 0) {
+                        $this->db->table('referensi_mobilejkn_bpjs_taskid')->replace([
+                            'no_rawat' => $kodebooking,
+                            'taskid'   => (string)$t['taskid'],
+                            'waktu'    => date('Y-m-d H:i:s', $ts_aligned)
+                        ]);
+                    }
                 }
             }
         }
@@ -703,7 +747,6 @@ class Laporan extends BaseController
             if ($isBroken) continue;
             if (!$shouldSend) continue;
             
-            // Eksekusi Update Waktu ke BPJS
             $payload = [
                 "kodebooking" => $kodebooking,
                 "taskid"      => $id,
@@ -714,39 +757,38 @@ class Laporan extends BaseController
             $msg = $apiRes['metadata']['message'] ?? 'Unknown Error';
             $jamLog = date('Y-m-d H:i:s', $waktuKirim);
 
-            // --- LOGIKA PENYIMPANAN KE DATABASE LOKAL ---
-            // Jika Berhasil (Code 200) ATAU Jika BPJS menolak karena data sudah ada (Verified)
             if ((isset($apiRes['metadata']['code']) && $apiRes['metadata']['code'] == 200) || 
                 (stripos($msg, 'sudah ada') !== false || stripos($msg, 'exist') !== false)) 
             {
                 $logs[] = "T{$id} OK/Verified ($jamLog)";
-                
-                // Simpan ke tabel referensi_mobilejkn_bpjs_taskid
-                $this->db->table('referensi_mobilejkn_bpjs_taskid')->replace([
-                    'no_rawat' => $kodebooking,
-                    'taskid'   => (string)$id,
-                    'waktu'    => $jamLog // Format: YYYY-MM-DD HH:mm:ss
-                ]);
+                $cekReg = $this->db->table('reg_periksa')->where('no_rawat', $kodebooking)->countAllResults();
 
+                if ($cekReg > 0) {
+                    $this->db->table('referensi_mobilejkn_bpjs_taskid')->replace([
+                        'no_rawat' => $kodebooking,
+                        'taskid'   => (string)$id,
+                        'waktu'    => $jamLog
+                    ]);
+                }
                 usleep(300000); 
-            } 
-            else {
+            } else {
                 $logs[] = "T{$id} FAILED: $msg ($jamLog)";
                 $isBroken = true; 
             }
-        }
+        } // <--- PENUTUP FOREACH (Tadi Anda kurang ini)
 
         return [
             'status'  => $isBroken ? 'error' : 'success',
             'message' => $isBroken ? 'Proses terhenti karena error BPJS.' : 'Sinkronisasi Selesai.',
             'debug'   => $logs
         ];
-    }
+    } // <--- PENUTUP FUNGSI
+
 
     /**
      * Helper: Mencari waktu awal terbaik (Estimasi MJKN > Jadwal Dokter > Jam Reg > Jam 8 Pagi)
      */
-    private function getBestStartTime($kodebooking, $tgl_poli)
+     private function getBestStartTime($kodebooking, $tgl_poli)
     {
         // Cek 1: Referensi Mobile JKN (Paling Akurat untuk Task 3)
         $mjkn = $this->db->table('referensi_mobilejkn_bpjs')
@@ -860,8 +902,6 @@ class Laporan extends BaseController
             ->getResultArray();
     }
 
-// ... (fungsi-fungsi lain di atasnya)
-
     // =========================================================================
     // BAGIAN 4: LOG OTOMATIS (SISTEM CRON)
     // =========================================================================
@@ -869,16 +909,16 @@ class Laporan extends BaseController
     public function view_logs()
     {
         $request = \Config\Services::request();
-        $tgl = $request->getGet('tanggal') ?? date('Y-m-d');
+        $tgl     = $request->getGet('tanggal') ?? date('Y-m-d');
 
         $builder = $this->db->table('log_autofix_taskid');
         $builder->where('tanggal_poli', $tgl);
         $builder->orderBy('created_at', 'DESC');
 
         $data = [
-            'title'   => 'History Auto-Fix Task ID',
-            'logs'    => $builder->get()->getResultArray(),
-            'filter'  => ['tanggal' => $tgl]
+            'title'  => 'History Auto-Fix Task ID',
+            'logs'   => $builder->get()->getResultArray(),
+            'filter' => ['tanggal' => $tgl]
         ];
 
         return view('laporan/view_logs', $data);
@@ -891,11 +931,11 @@ class Laporan extends BaseController
             return $this->response->setJSON(['status' => 'error', 'message' => 'Access Denied']);
         }
 
-        $tanggal = date('Y-m-d');
-        $bpjs = new \App\Libraries\BpjsApi();
+        $tanggal  = date('Y-m-d');
+        $bpjs     = new \App\Libraries\BpjsApi();
         $endpoint = "/antrean/pendaftaran/tanggal/" . $tanggal;
-        
-        $apiRes = $bpjs->request($endpoint, 'GET');
+
+        $apiRes  = $bpjs->request($endpoint, 'GET');
         $summary = ['total' => 0, 'success' => 0, 'error' => 0];
 
         if (isset($apiRes['metadata']['code']) && $apiRes['metadata']['code'] == 200) {
@@ -907,7 +947,7 @@ class Laporan extends BaseController
 
                     if ($stts == "Belum dilayani" || $stts == "Sedang dilayani") {
                         $res = $this->runTaskSequence($kode, $tanggal);
-                        
+
                         $this->db->table('log_autofix_taskid')->insert([
                             'kodebooking'  => $kode,
                             'tanggal_poli' => $tanggal,
@@ -918,9 +958,10 @@ class Laporan extends BaseController
                         ]);
 
                         $summary['total']++;
-                        if($res['status'] == 'success') $summary['success']++; else $summary['error']++;
-                        
-                        usleep(500000); 
+                        if ($res['status'] == 'success') $summary['success']++;
+                        else $summary['error']++;
+
+                        usleep(500000);
                     }
                 }
             }
@@ -929,11 +970,10 @@ class Laporan extends BaseController
         return $this->response->setJSON(['executed_at' => date('Y-m-d H:i:s'), 'summary' => $summary]);
     }
 
-    // Tambahkan di dalam class Laporan
     public function get_cron_summary_ajax()
     {
         $tanggal = date('Y-m-d');
-        
+
         // Hitung total sukses & error hari ini
         $summary = $this->db->table('log_autofix_taskid')
             ->select('hasil_sync, COUNT(*) as jumlah')
@@ -954,128 +994,242 @@ class Laporan extends BaseController
             'recent'  => $recent
         ];
 
-        foreach($summary as $s) {
-            if($s['hasil_sync'] == 'success') $data['success'] = $s['jumlah'];
-            if($s['hasil_sync'] == 'error') $data['error'] = $s['jumlah'];
+        foreach ($summary as $s) {
+            if ($s['hasil_sync'] == 'success') $data['success'] = $s['jumlah'];
+            if ($s['hasil_sync'] == 'error') $data['error'] = $s['jumlah'];
         }
 
         return $this->response->setJSON($data);
     }
 
-            public function monitoring_poli()
-        {
-            // Ini akan memanggil view yang kita buat sebelumnya
-            return view('laporan/monitoring_poli', ['title' => 'Monitoring Registrasi Poli']);
-        }
-
-      public function get_monitoring_poli_ajax()
-        {
-            $db = \Config\Database::connect();
-            $tgl = $this->request->getPost('tanggal') ?: date('Y-m-d');
-
-            $sql = "SELECT 
-                        p.nm_poli,
-                        p.kd_poli,
-                        COUNT(r.no_rawat) as total_reg,
-                        /* Logika Khusus: Jika PFISI cek tabel layanan_kedokteran_fisik_rehabilitasi, 
-                        jika poli lain cek pemeriksaan_ralan (NIP DR) */
-                        SUM(
-                            CASE 
-                                WHEN p.kd_poli = 'PFISI' THEN (IF(fisik.no_rawat IS NOT NULL, 1, 0))
-                                ELSE (IF(soap.no_rawat IS NOT NULL, 1, 0))
-                            END
-                        ) as sudah_periksa
-                    FROM poliklinik p
-                    INNER JOIN reg_periksa r ON p.kd_poli = r.kd_poli
-                    /* Join untuk SOAP Umum */
-                    LEFT JOIN (
-                        SELECT DISTINCT no_rawat FROM pemeriksaan_ralan WHERE nip LIKE 'DR%'
-                    ) soap ON r.no_rawat = soap.no_rawat
-                    /* Join untuk SOAP Fisioterapi */
-                    LEFT JOIN (
-                        SELECT DISTINCT no_rawat FROM layanan_kedokteran_fisik_rehabilitasi
-                    ) fisik ON r.no_rawat = fisik.no_rawat
-                    WHERE r.tgl_registrasi = ? 
-                    AND r.status_lanjut = 'Ralan'
-                    AND r.stts <> 'Batal'
-                    /* Kecualikan Poli tertentu */
-                    AND p.kd_poli NOT IN ('HDL', 'IGDK', 'PUGDM', 'AMBUL', 'PYAN')
-                    GROUP BY p.kd_poli
-                    ORDER BY total_reg DESC";
-
-            $data = $db->query($sql, [$tgl])->getResultArray();
-            
-            // Hitung 'belum_periksa' secara manual di PHP agar query lebih ringan
-            foreach ($data as &$row) {
-                $row['belum_periksa'] = (int)$row['total_reg'] - (int)$row['sudah_periksa'];
-            }
-
-            return $this->response->setJSON($data);
-        }
-
-        public function monitoring_waktu()
-{
-    return view('laporan/monitoring_waktu', ['title' => 'Monitoring Waktu Pelayanan']);
-}
-
-    // --- FUNGSI RINGKASAN (Pastikan ada p.kd_poli) ---
-public function get_monitoring_waktu_ajax()
-{
-    $db = \Config\Database::connect();
-    $tgl = $this->request->getPost('tanggal') ?: date('Y-m-d');
-
-    $sql = "SELECT 
-                p.kd_poli, 
-                p.nm_poli,
-                COUNT(r.no_rawat) as jumlah_pasien,
-                AVG(TIMESTAMPDIFF(MINUTE, CONCAT(r.tgl_registrasi,' ',r.jam_reg), (SELECT MIN(CONCAT(tgl_perawatan,' ',jam_rawat)) FROM pemeriksaan_ralan WHERE no_rawat = r.no_rawat))) as avg_ke_perawat,
-                AVG(TIMESTAMPDIFF(MINUTE, (SELECT MIN(CONCAT(tgl_perawatan,' ',jam_rawat)) FROM pemeriksaan_ralan WHERE no_rawat = r.no_rawat), (SELECT MIN(CONCAT(tgl_perawatan,' ',jam_rawat)) FROM pemeriksaan_ralan WHERE no_rawat = r.no_rawat AND nip LIKE 'DR%'))) as avg_ke_dokter,
-                AVG(TIMESTAMPDIFF(MINUTE, (SELECT MIN(CONCAT(tgl_perawatan,' ',jam_rawat)) FROM pemeriksaan_ralan WHERE no_rawat = r.no_rawat AND nip LIKE 'DR%'), (SELECT MIN(CONCAT(tgl_peresepan,' ',jam_peresepan)) FROM resep_obat WHERE no_rawat = r.no_rawat))) as avg_ke_resep,
-                AVG(TIMESTAMPDIFF(MINUTE, (SELECT MIN(CONCAT(tgl_peresepan,' ',jam_peresepan)) FROM resep_obat WHERE no_rawat = r.no_rawat), (SELECT MIN(CONCAT(tgl_penyerahan,' ',jam_penyerahan)) FROM resep_obat WHERE no_rawat = r.no_rawat AND jam_penyerahan <> '00:00:00'))) as avg_obat_selesai
-            FROM poliklinik p
-            INNER JOIN reg_periksa r ON p.kd_poli = r.kd_poli
-            WHERE r.tgl_registrasi = ? 
-              AND r.status_lanjut = 'Ralan'
-              AND p.kd_poli NOT IN ('HDL', 'IGDK', 'PUGDM', 'AMBUL')
-            GROUP BY p.kd_poli
-            ORDER BY jumlah_pasien DESC";
-
-    $data = $db->query($sql, [$tgl])->getResultArray();
-    return $this->response->setJSON($data);
-}
-
-// --- FUNGSI DETAIL ---
-public function get_monitoring_waktu_detail_ajax()
-{
-    $db = \Config\Database::connect();
-    $tgl = $this->request->getPost('tanggal') ?: date('Y-m-d');
-    $kd_poli = $this->request->getPost('kd_poli');
-
-    // Jika kd_poli kiriman dari JS adalah string "undefined" atau kosong
-    if (!$kd_poli || $kd_poli == 'undefined') {
-        return $this->response->setJSON([]);
+    public function monitoring_poli()
+    {
+        // Ini akan memanggil view yang kita buat sebelumnya
+        return view('laporan/monitoring_poli', ['title' => 'Monitoring Registrasi Poli']);
     }
 
-    $sql = "SELECT 
-                r.no_rawat,
-                p.nm_pasien,
-                r.jam_reg,
-                (SELECT MIN(jam_rawat) FROM pemeriksaan_ralan WHERE no_rawat = r.no_rawat) as jam_perawat,
-                (SELECT MIN(jam_rawat) FROM pemeriksaan_ralan WHERE no_rawat = r.no_rawat AND nip LIKE 'DR%') as jam_dokter,
-                (SELECT MIN(jam_peresepan) FROM resep_obat WHERE no_rawat = r.no_rawat) as jam_resep,
-                (SELECT MIN(jam_penyerahan) FROM resep_obat WHERE no_rawat = r.no_rawat AND jam_penyerahan <> '00:00:00') as jam_penyerahan
-            FROM reg_periksa r
-            INNER JOIN pasien p ON r.no_rkm_medis = p.no_rkm_medis
+    public function get_monitoring_poli_ajax()
+    {
+        $db  = \Config\Database::connect();
+        $tgl = $this->request->getGet('tanggal') ?: date('Y-m-d');
+
+        $sql = "SELECT 
+                p.nm_poli,
+                p.kd_poli,
+                COUNT(r.no_rawat) as total_reg,
+                SUM(
+                    CASE 
+                        WHEN p.kd_poli = 'PFISI' THEN (IF(fisik.no_rawat IS NOT NULL, 1, 0))
+                        ELSE (IF(soap.no_rawat IS NOT NULL, 1, 0))
+                    END
+                ) as sudah_periksa
+            FROM poliklinik p
+            INNER JOIN reg_periksa r ON p.kd_poli = r.kd_poli
+            LEFT JOIN (
+                SELECT DISTINCT no_rawat FROM pemeriksaan_ralan WHERE nip LIKE 'DR%'
+            ) soap ON r.no_rawat = soap.no_rawat
+            LEFT JOIN (
+                SELECT DISTINCT no_rawat FROM layanan_kedokteran_fisik_rehabilitasi
+            ) fisik ON r.no_rawat = fisik.no_rawat
             WHERE r.tgl_registrasi = ? 
-              AND r.kd_poli = ? 
-              AND r.stts <> 'Batal'
-            ORDER BY r.jam_reg ASC";
+            AND r.status_lanjut = 'Ralan'
+            AND r.stts <> 'Batal'
+            AND p.kd_poli NOT IN ('HDL', 'IGDK', 'PUGDM', 'AMBUL', 'PYAN')
+            GROUP BY p.kd_poli
+            ORDER BY total_reg DESC";
 
-    // Gunakan 2 parameter saja sesuai jumlah tanda tanya (?) di query
-    $data = $db->query($sql, [$tgl, $kd_poli])->getResultArray();
-    return $this->response->setJSON($data);
-}
+        $data = $db->query($sql, [$tgl])->getResultArray();
 
+        foreach ($data as &$row) {
+            $row['belum_periksa'] = (int)$row['total_reg'] - (int)$row['sudah_periksa'];
+        }
+
+        return $this->response->setJSON($data);
+    }
+
+    public function monitoring_waktu()
+    {
+        return view('laporan/monitoring_waktu', ['title' => 'Monitoring Waktu Pelayanan']);
+    }
+
+    public function get_monitoring_waktu_ajax()
+    {
+        $tgl_awal  = $this->request->getPost('tgl_awal');
+        $tgl_akhir = $this->request->getPost('tgl_akhir');
+
+        $sql = "SELECT 
+                p.nm_poli, 
+                reg.kd_poli,
+                COUNT(DISTINCT reg.no_rawat) as jumlah_pasien,
+                
+                /* 1. REGISTRASI ⮕ PERAWAT */
+                AVG(TIMESTAMPDIFF(MINUTE, 
+                    CAST(CONCAT(reg.tgl_registrasi, ' ', reg.jam_reg) AS DATETIME), 
+                    soap.jam_pertama
+                )) as avg_ke_perawat,
+                
+                /* 2. PERAWAT ⮕ DOKTER */
+                AVG(TIMESTAMPDIFF(MINUTE, 
+                    soap.jam_pertama, 
+                    soap.jam_terakhir
+                )) as avg_ke_dokter,
+                
+                /* 3. DOKTER INPUT ⮕ VALIDASI FARMASI (DKTR-RSP) */
+                AVG(CASE WHEN resep.jam != '00:00:00' 
+                    THEN TIMESTAMPDIFF(MINUTE, 
+                        CAST(CONCAT(resep.tgl_peresepan, ' ', resep.jam_peresepan) AS DATETIME), 
+                        CAST(CONCAT(resep.tgl_perawatan, ' ', resep.jam) AS DATETIME))
+                    ELSE NULL END) as avg_ke_validasi,
+                
+                /* 4. VALIDASI ⮕ PENYERAHAN OBAT (PROSES FARMASI) */
+                AVG(CASE WHEN resep.jam_penyerahan != '00:00:00' AND resep.jam_penyerahan != resep.jam
+                    THEN TIMESTAMPDIFF(MINUTE, 
+                        CAST(CONCAT(resep.tgl_perawatan, ' ', resep.jam) AS DATETIME), 
+                        CAST(CONCAT(resep.tgl_penyerahan, ' ', resep.jam_penyerahan) AS DATETIME))
+                    ELSE NULL END) as avg_obat_selesai
+
+            FROM reg_periksa reg
+            INNER JOIN poliklinik p ON reg.kd_poli = p.kd_poli
+            LEFT JOIN (
+                SELECT no_rawat, 
+                        MIN(CAST(CONCAT(tgl_perawatan, ' ', jam_rawat) AS DATETIME)) as jam_pertama,
+                        MAX(CAST(CONCAT(tgl_perawatan, ' ', jam_rawat) AS DATETIME)) as jam_terakhir
+                FROM pemeriksaan_ralan
+                GROUP BY no_rawat
+            ) soap ON reg.no_rawat = soap.no_rawat
+            LEFT JOIN resep_obat resep ON reg.no_rawat = resep.no_rawat
+            WHERE reg.tgl_registrasi BETWEEN ? AND ?
+            /* Filter Pengecualian Poli */
+            AND reg.kd_poli NOT IN ('IGDK', 'HDL', 'PUGDM', 'PYAN', 'PVCT', 'AMBUL', 'PUJI')
+            GROUP BY reg.kd_poli
+            ORDER BY p.nm_poli ASC";
+
+        $data = $this->db->query($sql, [$tgl_awal, $tgl_akhir])->getResult();
+        return $this->response->setJSON($data);
+    }
+
+    public function get_monitoring_waktu_detail_ajax()
+    {
+        $tgl_awal  = $this->request->getPost('tgl_awal');
+        $tgl_akhir = $this->request->getPost('tgl_akhir');
+        $kd_poli   = $this->request->getPost('kd_poli');
+
+        $sql = "SELECT 
+                reg.no_rawat, 
+                pasien.nm_pasien, 
+                reg.jam_reg,
+                soap.jam_pertama as jam_perawat,
+                soap.jam_terakhir as jam_dokter,
+                resep.jam_peresepan as jam_resep,
+                resep.jam_penyerahan
+            FROM reg_periksa reg
+            INNER JOIN pasien ON reg.no_rkm_medis = pasien.no_rkm_medis
+            LEFT JOIN (
+                SELECT no_rawat, 
+                        MIN(jam_rawat) as jam_pertama,
+                        MAX(jam_rawat) as jam_terakhir
+                FROM pemeriksaan_ralan
+                GROUP BY no_rawat
+            ) soap ON reg.no_rawat = soap.no_rawat
+            LEFT JOIN resep_obat resep ON reg.no_rawat = resep.no_rawat
+            WHERE reg.tgl_registrasi BETWEEN ? AND ? 
+            AND reg.kd_poli = ?
+            GROUP BY reg.no_rawat
+            ORDER BY reg.jam_reg ASC";
+
+        $data = $this->db->query($sql, [$tgl_awal, $tgl_akhir, $kd_poli])->getResult();
+        return $this->response->setJSON($data);
+    }
+
+    public function jasa_medis()
+    {
+        $db = \Config\Database::connect();
+
+        $tgl_awal  = $this->request->getGet('tgl_awal') ?? date('Y-m-d');
+        $tgl_akhir = $this->request->getGet('tgl_akhir') ?? date('Y-m-d');
+
+        // 1. Ambil Data Pasien & Klaim BPJS
+        $builder = $db->table('reg_periksa rp');
+        $builder->select('rp.no_rawat, rp.kd_dokter as kd_dpjp_utama, p.nm_pasien, dr.nm_dokter as nm_dpjp_utama, i.tarif_inacbg, pj.png_jawab');
+        $builder->join('pasien p', 'p.no_rkm_medis = rp.no_rkm_medis');
+        $builder->join('dokter dr', 'dr.kd_dokter = rp.kd_dokter');
+        $builder->join('penjab pj', 'pj.kd_pj = rp.kd_pj');
+        $builder->join('bridging_sep s', 's.no_rawat = rp.no_rawat', 'left');
+        $builder->join('inacbg_respon_gruping i', 'i.no_sep = s.no_sep', 'left');
+        $builder->where('rp.tgl_registrasi >=', $tgl_awal);
+        $builder->where('rp.tgl_registrasi <=', $tgl_akhir);
+        $builder->where('rp.status_lanjut', 'Ralan');
+
+        $dataPasien = $builder->get()->getResultArray();
+        $finalData  = [];
+
+        foreach ($dataPasien as $pasien) {
+            // 2. Ambil Tindakan di rawat_jl_drpr
+            $tindakan = $db->table('rawat_jl_drpr r')
+                ->select('r.kd_dokter, d.nm_dokter, r.kd_jenis_prw, j.nm_perawatan')
+                ->join('dokter d', 'd.kd_dokter = r.kd_dokter')
+                ->join('jns_perawatan j', 'j.kd_jenis_prw = r.kd_jenis_prw')
+                ->where('r.no_rawat', $pasien['no_rawat'])
+                ->get()->getResultArray();
+
+            $jmlDokterUnik = count(array_unique(array_column($tindakan, 'kd_dokter')));
+            $rincianJasa   = [];
+
+            foreach ($tindakan as $idx => $t) {
+                $nominal = 0;
+                $skema   = "";
+
+                // CEK APAKAH KONSUL (Berdasarkan nama tindakan)
+                $isKonsul = (strpos(strtolower($t['nm_perawatan']), 'konsul') !== false);
+
+                if ($isKonsul) {
+                    // --- SISI KANAN (LOGIKA KONSUL) ---
+                    if ($jmlDokterUnik == 1) {
+                        $nominal = 40000;
+                        $skema   = "DPJP Tunggal";
+                    } elseif ($jmlDokterUnik == 2) {
+                        $nominal = ($idx == 0) ? 30000 : 10000;
+                        $skema   = "Konsul 1 (30:10)";
+                    } elseif ($jmlDokterUnik == 3) {
+                        $nominal = ($idx == 0) ? 20000 : 10000;
+                        $skema   = "Konsul 2 (20:10:10)";
+                    } else {
+                        $nominal = 10000;
+                        $skema   = "Konsul 3 (Flat 10)";
+                    }
+                } else {
+                    // --- SISI KIRI (LOGIKA TINDAKAN & TOP UP) ---
+                    if ($pasien['png_jawab'] == 'BPJS') {
+                        $topUp = $pasien['tarif_inacbg'] ?? 0;
+                        if ($t['kd_dokter'] == $pasien['kd_dpjp_utama']) {
+                            $nominal = 0.25 * $topUp;
+                            $skema   = "Tindakan DPJP (25%)";
+                        } else {
+                            $nominal = 40000 + (0.20 * $topUp);
+                            $skema   = "Tindakan Bersama (40k+20%)";
+                        }
+                    } else {
+                        $nominal = 40000;
+                        $skema   = "Pasien Reguler";
+                    }
+                }
+
+                $rincianJasa[] = [
+                    'nm_dokter' => $t['nm_dokter'],
+                    'tindakan'  => $t['nm_perawatan'],
+                    'nominal'   => $nominal,
+                    'skema'     => $skema
+                ];
+            }
+
+            $pasien['detail_jasa'] = $rincianJasa;
+            $finalData[]           = $pasien;
+        }
+
+        return view('laporan/jasa_medis', [
+            'title'   => 'Laporan Jasa Medis Ralan',
+            'laporan' => $finalData,
+            'filter'  => ['tgl_awal' => $tgl_awal, 'tgl_akhir' => $tgl_akhir]
+        ]);
+    }
 } // <--- PASTIKAN INI ADALAH TANDA KURUNG TERAKHIR DI FILE ANDA
-
-

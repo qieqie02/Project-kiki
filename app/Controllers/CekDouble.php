@@ -31,35 +31,27 @@ class CekDouble extends BaseController
             $tab = $this->request->getPost('tab');
             $tgl1 = $this->request->getPost('tgl1');
             $tgl2 = $this->request->getPost('tgl2');
-            // Pastikan nama variabel POST sama dengan di View ('kd_tindakan')
             $input_tindakan = $this->request->getPost('kd_tindakan'); 
+            $search_pasien = $this->request->getPost('search_pasien'); // Tangkap POST
 
             $data = [];
-            try {
-                if ($tab == 'ralan') {
-                    $data = $this->model->getDoubleRalan($tgl1, $tgl2, $input_tindakan);
-                } else if ($tab == 'ranap') {
-                    $data = $this->model->getDoubleRanap($tgl1, $tgl2, $input_tindakan);
-                } else if ($tab == 'radiologi') {
-                    $data = $this->model->getDoubleRadiologi($tgl1, $tgl2, $input_tindakan);
-                } else if ($tab == 'laborat') {
-                    $data = $this->model->getDoubleLaborat($tgl1, $tgl2, $input_tindakan);
-                }
-            } catch (\Exception $e) {
-                // Tangkap error SQL dan kirim ke console browser biar ketahuan
-                return $this->response->setStatusCode(500)->setBody($e->getMessage());
+            // Kirim $search_pasien sebagai argumen ke-4
+            if ($tab == 'ralan') {
+                $data = $this->model->getDoubleRalan($tgl1, $tgl2, $input_tindakan, $search_pasien);
+            } else if ($tab == 'ranap') {
+                $data = $this->model->getDoubleRanap($tgl1, $tgl2, $input_tindakan, $search_pasien);
+            } else if ($tab == 'radiologi') {
+                $data = $this->model->getDoubleRadiologi($tgl1, $tgl2, $input_tindakan, $search_pasien);
+            } else if ($tab == 'laborat') {
+                $data = $this->model->getDoubleLaborat($tgl1, $tgl2, $input_tindakan, $search_pasien);
             }
 
-            return $this->response->setJSON([
-                'data' => $data,
-                'token' => csrf_hash()
-            ]);
+            return $this->response->setJSON(['data' => $data, 'token' => csrf_hash()]);
         }
     }
 
-
     // JSON: Get Detail Rows (Untuk Modal)
-    public function getDetail()
+    public function getDetail() // Pastikan namanya getDetail
     {
         if ($this->request->isAJAX()) {
             $tab = $this->request->getPost('tab');

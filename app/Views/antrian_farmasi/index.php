@@ -7,251 +7,267 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     
-    <!-- CDN Libraries -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&family=Orbitron:wght@500;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css">
     
     <style type="text/css">
-        html, body {
-            height: 100%; margin: 0; padding: 0;
-            font-family: 'Roboto', sans-serif;
-            overflow: hidden; 
-        }
-        
-        /* === BACKGROUND IMAGE === */
-        body {
-            background-image: url('<?= base_url('assets/img/bg-rs.jpg') ?>');
-            background-position: center center;
-            background-repeat: no-repeat;
-            background-attachment: fixed;
-            background-size: cover;
+        :root {
+            --primary-dark: #0f172a;
+            --accent-blue: #2563eb;
+            --accent-teal: #0d9488;
+            --glass-bg: rgba(255, 255, 255, 0.88);
+            --glass-border: rgba(255, 255, 255, 0.5);
         }
 
-        /* Overlay tipis agar gambar gedung tetap terlihat jelas tapi tidak mengganggu teks */
+        html, body {
+            height: 100%; margin: 0; padding: 0;
+            font-family: 'Montserrat', sans-serif;
+            overflow: hidden; /* Mencegah scrollbar muncul di layar utama */
+            color: #1e293b;
+        }
+        
+        body {
+            background-image: url('<?= base_url('assets/img/bg-rs.jpg') ?>');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+
         .bg-overlay {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            /* Putih Transparan 60% (Lebih bening dari sebelumnya) */
-            background-color: rgba(255, 255, 255, 0.60); 
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.8) 0%, rgba(59, 130, 246, 0.4) 100%);
             z-index: -1;
         }
         
-        /* Navbar Semi Transparan */
-        nav {
-            background: rgba(13, 71, 161, 0.85); /* Biru Transparan */
-            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
-            height: 70px; line-height: 70px;
-            backdrop-filter: blur(5px); /* Efek kaca buram */
+        /* Modern Header */
+        header {
+            background: var(--primary-dark);
+            height: 90px;
+            display: flex;
+            align-items: center;
+            padding: 0 30px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+            border-bottom: 4px solid var(--accent-blue);
         }
-        
-        .header-title { font-size: 1.8rem; font-weight: 500; display: flex; align-items: center; }
-        .header-title i { margin-right: 15px; font-size: 2.5rem; }
-        .header-info { display: flex; align-items: center; height: 100%; font-size: 1.1rem; margin-right: 20px; }
-        .header-info span { margin: 0 15px 0 5px; font-weight: 400; }
 
+        .header-content { display: flex; justify-content: space-between; width: 100%; align-items: center; }
+        .brand { display: flex; align-items: center; color: white; }
+        .brand i { font-size: 3.5rem; margin-right: 15px; color: #22d3ee; }
+        .brand .main-title { font-size: 1.8rem; font-weight: 800; letter-spacing: 1px; display: block; text-transform: uppercase; }
+        .brand .sub-title { font-size: 0.9rem; color: #94a3b8; font-weight: 400; }
+        .header-clock { text-align: right; color: white; }
+        #jam { font-family: 'Orbitron', sans-serif; font-size: 2.5rem; color: #22d3ee; display: block; line-height: 1; }
+        #tanggal { font-size: 1rem; color: #cbd5e1; font-weight: 500; }
+
+        /* Layout Main */
         main {
-            padding: 15px;
-            height: calc(100% - 70px); 
-            display: flex; flex-direction: column;
+            padding: 15px 20px;
+            height: calc(100% - 90px - 45px); /* Potong Header & Footer */
+            display: flex;
         }
 
-        .row-full { margin-bottom: 0; height: 100%; display: flex; width: 100%; }
-        .col-full { height: 100%; display: flex; flex-direction: column; padding: 0 10px !important; }
-
-        /* === KARTU ANTRIAN TRANSPARAN === */
-        .custom-card {
-            display: flex; flex-direction: column;
-            height: 100%;
-            /* Putih Transparan 75% - Gambar gedung akan terlihat samar di belakang tabel */
-            background: rgba(255, 255, 255, 0.75); 
-            border-radius: 12px;
-            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        .row-full { margin: 0; width: 100%; height: 100%; display: flex; gap: 20px; }
+        
+        /* Glassmorphism Card Container */
+        .queue-container {
+            flex: 1;
+            background: var(--glass-bg);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
             overflow: hidden;
-            border: 1px solid rgba(255,255,255,0.4);
-            backdrop-filter: blur(3px); /* Efek blur di belakang kartu */
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
         }
 
-        .card-header-blue {
-            /* Gradient Biru Semi Transparan */
-            background: linear-gradient(45deg, rgba(21, 101, 192, 0.9), rgba(66, 165, 245, 0.9));
-            color: white; padding: 15px; text-align: center;
-            font-weight: 500; font-size: 1.4rem; letter-spacing: 1px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            z-index: 10;
+        .container-header {
+            padding: 15px; text-align: center; color: white; font-weight: 800;
+            font-size: 1.5rem; text-transform: uppercase; letter-spacing: 2px;
+        }
+        .container-header.non-racikan { background: linear-gradient(90deg, #1e40af, #3b82f6); }
+        .container-header.racikan { background: linear-gradient(90deg, #0f766e, #14b8a6); }
+
+        /* === PERBAIKAN TABEL AGAR TIDAK TERPOTONG === */
+        table.table-layout {
+            width: 100% !important;
+            table-layout: fixed; /* KUNCI: Kolom tidak akan meluas keluar container */
+            border-collapse: collapse;
         }
 
-        .scrollable-content {
-            flex: 1; height: 100%; overflow-y: hidden; position: relative; padding-bottom: 20px;
+        .table-fixed-header { background: rgba(255,255,255,0.95); border-bottom: 2px solid #cbd5e1; }
+        .table-fixed-header th {
+            padding: 12px 8px; text-transform: uppercase; font-size: 0.85rem; color: #475569; text-align: center;
         }
 
-        /* === TABEL TRANSPARAN === */
-        .data-table { width: 100%; border-collapse: collapse; }
-        
-        .data-table th { 
-            position: sticky; top: 0; 
-            /* Header Tabel Biru Muda Transparan */
-            background-color: rgba(227, 242, 253, 0.9); 
-            color: #0d47a1; font-weight: 700; z-index: 5; 
-            padding: 15px 10px; border-bottom: 2px solid rgba(144, 202, 249, 0.5);
+        .scrollable-content { flex: 1; overflow-y: hidden; padding: 0 10px; }
+
+        /* Modern Row Styling */
+        table.modern-table { border-collapse: separate; border-spacing: 0 10px; width: 100%; }
+        table.modern-table tr { background: white; box-shadow: 0 3px 5px rgba(0,0,0,0.05); }
+        table.modern-table td { 
+            padding: 10px 5px; text-align: center; border: none; vertical-align: middle; 
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap; /* Cegah teks panjang merusak tabel */
         }
-        
-        .data-table td { 
-            padding: 12px 10px; font-size: 1.1rem; 
-            border-bottom: 1px solid rgba(0,0,0,0.05); /* Garis pemisah tipis */
-            color: #212121; /* Warna teks hitam pekat agar tetap terbaca */
-            text-shadow: 0px 0px 1px rgba(255,255,255,0.5); /* Shadow putih agar teks kontras */
+        table.modern-table td:first-child { border-radius: 12px 0 0 12px; }
+        table.modern-table td:last-child { border-radius: 0 12px 12px 0; }
+
+        /* Queue Number & Status Styling */
+        .queue-number {
+            font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 1.1rem;
+            color: var(--accent-blue); background: #f1f5f9; padding: 6px 10px; border-radius: 8px;
         }
 
-        /* Baris selang-seling (Zebra) dibuat sangat transparan */
-        .data-table tr:nth-child(even) { background-color: rgba(255, 255, 255, 0.3); }
-        .data-table tr:nth-child(odd) { background-color: rgba(255, 255, 255, 0.1); }
-        
-        .msg-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; }
-        .msg-error { text-align: center; padding: 20px; color: #d32f2f; font-weight: bold; background: rgba(255,255,255,0.8); }
+        .status-badge {
+            padding: 10px 5px; border-radius: 10px; font-size: 1.1rem; font-weight: 800;
+            display: flex; align-items: center; justify-content: center; color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.2); width: 100%;
+        }
+        .status-proses { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); animation: pulse-orange 2s infinite; }
+        .status-siap { background: linear-gradient(135deg, #10b981 0%, #059669 100%); border: 1px solid #fff; animation: glow-green 1.5s infinite alternate; }
+
+        @keyframes pulse-orange { 0% { opacity: 0.9; transform: scale(0.97); } 50% { opacity: 1; transform: scale(1); } 100% { opacity: 0.9; transform: scale(0.97); } }
+        @keyframes glow-green { from { box-shadow: 0 0 5px #10b981; transform: scale(1); } to { box-shadow: 0 0 15px #10b981; transform: scale(1.03); } }
+
+        /* Running Text Footer */
+        footer { height: 45px; background: var(--primary-dark); color: white; display: flex; align-items: center; overflow: hidden; border-top: 2px solid #334155; }
+        .marquee { white-space: nowrap; animation: marquee 60s linear infinite; font-size: 1.1rem; }
+        @keyframes marquee { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+
+        .msg-empty { height: 100%; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-style: italic; }
     </style>
 </head>
 <body>
     <div class="bg-overlay"></div>
 
     <header>
-        <nav>
-            <div class="nav-wrapper">
-                <div class="left" style="padding-left: 20px;">
-                    <span class="header-title">
-                        <i class="material-icons">local_pharmacy</i> ANTRIAN FARMASI RSUD Dr. ADJIDARMO KABUPATEN LEBAK
-                    </span>
-                </div>
-                <div class="right hide-on-med-and-down header-info">
-                    <i class="material-icons">event</i>
-                    <span>
-                        <?php 
-                            $a_hari=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
-                            $hari=$a_hari[date("w")];
-                            $tanggal=date("j");
-                            $a_bulan=["","Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
-                            $bulan=$a_bulan[date("n")];
-                            $tahun=date("Y");
-                            echo "$hari, $tanggal $bulan $tahun";
-                        ?>
-                    </span>
-                    <i class="material-icons">access_time</i>  
-                    <span id="jam" style="font-weight: bold; font-family: monospace; font-size: 1.3rem;">00:00:00</span>
+        <div class="header-content">
+            <div class="brand">
+                <i class="material-icons">local_pharmacy</i>
+                <div class="title-text">
+                    <span class="main-title">RSUD Dr. ADJIDARMO</span>
+                    <span class="sub-title">Sistem Informasi Antrian Farmasi Digital</span>
                 </div>
             </div>
-        </nav>
+            <div class="header-clock">
+                <span id="jam">00:00:00</span>
+                <span id="tanggal">
+                    <?php 
+                        $a_hari = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+                        $a_bulan = ["", "Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+                        echo $a_hari[date("w")].", ".date("j")." ".$a_bulan[date("n")]." ".date("Y");
+                    ?>
+                </span>
+            </div>
+        </div>
     </header>
     
     <main>
-        <div class="row row-full">
-            <div class="col s12 m6 col-full">
-                <div class="custom-card">
-                    <div class="card-header-blue">RESEP NON RACIKAN</div>
-                    <div id="data-nonracikan" class="scrollable-content">
-                        <div class="msg-empty">Memuat data...</div>
-                    </div>
+        <div class="row-full">
+            <!-- Kolom Non Racikan -->
+            <div class="queue-container">
+                <div class="container-header non-racikan">RESEP NON RACIKAN</div>
+                <table class="table-layout table-fixed-header">
+                    <thead>
+                        <tr>
+                            <th width="18%">No. RM</th>
+                            <th width="57%">Nama Pasien & Dokter</th>
+                            <th width="25%">Status</th>
+                        </tr>
+                    </thead>
+                </table>
+                <div id="data-nonracikan" class="scrollable-content">
+                    <div class="msg-empty">Memuat data...</div>
                 </div>
             </div>
             
-            <div class="col s12 m6 col-full">
-                <div class="custom-card">
-                    <div class="card-header-blue">RESEP RACIKAN</div>
-                    <div id="data-racikan" class="scrollable-content">
-                        <div class="msg-empty">Memuat data...</div>
-                    </div>
+            <!-- Kolom Racikan -->
+            <div class="queue-container racikan">
+                <div class="container-header racikan">RESEP RACIKAN</div>
+                <table class="table-layout table-fixed-header">
+                    <thead>
+                        <tr>
+                            <th width="18%">No. RM</th>
+                            <th width="57%">Nama Pasien & Dokter</th>
+                            <th width="25%">Status</th>
+                        </tr>
+                    </thead>
+                </table>
+                <div id="data-racikan" class="scrollable-content">
+                    <div class="msg-empty">Memuat data...</div>
                 </div>
             </div>
         </div>
     </main>
-    
-    <!-- Load Library -->
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
 
+    <footer>
+        <div class="marquee">
+            • Utamakan budaya antri demi kenyamanan bersama • Periksalah kembali nama dan dosis obat Anda sebelum meninggalkan loket Farmasi • RSUD Dr. Adjidarmo melayani dengan sepenuh hati • Tetap patuhi protokol kesehatan di lingkungan rumah sakit •
+        </div>
+    </footer>
+    
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script type="text/javascript">
-       // === 1. JAM DIGITAL ===
-       function jam() {
-            var e = document.getElementById('jam'), d = new Date(), h, m, s;
+       function updateClock() {
+            var d = new Date(), h, m, s;
             h = set(d.getHours()); m = set(d.getMinutes()); s = set(d.getSeconds());
-            e.innerHTML = h +':'+ m +':'+ s;
-            setTimeout(jam, 1000);
+            document.getElementById('jam').innerHTML = h +':'+ m +':'+ s;
+            setTimeout(updateClock, 1000);
        }
        function set(e) { return e < 10 ? '0'+ e : e; }
        
-       // === 2. FUNGSI LOGIKA PER KOLOM (INDEPENDENT) ===
-       // Fungsi ini menangani satu kolom secara mandiri dari Awal sampai Akhir lalu Ulangi
-       function processColumn(elementId, url) {
+       function loadData(elementId, url) {
             var $el = $(elementId);
-            
-            // A. Load Data
             $.ajax({
                 url: url,
+                cache: false,
                 success: function(html) {
                     $el.html(html);
-
-                    // Beri jeda 0.5 detik agar browser selesai menggambar tabel
+                    // Tambahkan class agar mengikuti layout fixed
+                    $el.find('table').addClass('table-layout modern-table');
+                    
                     setTimeout(function() {
                         handleScroll($el, elementId, url);
-                    }, 500); 
+                    }, 1000); 
                 },
                 error: function() {
-                    // Jika error, coba lagi dalam 5 detik
-                    $el.html('<div class="msg-error">Gagal memuat data.</div>');
-                    setTimeout(function() { processColumn(elementId, url); }, 5000);
+                    $el.html('<div class="msg-empty">Koneksi Terputus...</div>');
+                    setTimeout(function() { loadData(elementId, url); }, 5000);
                 }
             });
        }
 
-       // === 3. FUNGSI SCROLL ===
        function handleScroll($el, elementId, url) {
-            // Stop animasi lama jika ada
             $el.stop(true, true);
-            $el.scrollTop(0); // Reset ke atas
+            $el.scrollTop(0);
+            var scrollHeight = $el.get(0).scrollHeight;
+            var clientHeight = $el.get(0).clientHeight;
 
-            var scrollHeight = $el.get(0).scrollHeight; // Tinggi total konten
-            var clientHeight = $el.get(0).clientHeight; // Tinggi kotak terlihat
-
-            // Cek apakah perlu scroll?
             if (scrollHeight > clientHeight) {
-                // -- KASUS: DATA BANYAK (PERLU SCROLL) --
                 var scrollDistance = scrollHeight - clientHeight;
-                var scrollSpeed = 40; // Pixel per detik
-                var durationDown = (scrollDistance / scrollSpeed) * 1000;
-                var pauseBottom = 3000; // Jeda di bawah
-                var durationUp = 1000;  // Kecepatan naik kembali
+                var durationDown = (scrollDistance / 30) * 1000; 
 
-                // 1. Animasi Turun
                 $el.animate({ scrollTop: scrollDistance }, durationDown, 'linear', function() {
-                    // 2. Diam di Bawah
                     setTimeout(function() {
-                        // 3. Animasi Naik
-                        $el.animate({ scrollTop: 0 }, durationUp, 'swing', function() {
-                            // 4. SELESAI -> ULANGI LOAD DATA
-                            processColumn(elementId, url);
+                        $el.animate({ scrollTop: 0 }, 1500, 'swing', function() {
+                            loadData(elementId, url);
                         });
-                    }, pauseBottom);
+                    }, 4000); 
                 });
-
             } else {
-                // -- KASUS: DATA SEDIKIT (TIDAK PERLU SCROLL) --
-                // Diam selama 10 detik, lalu refresh data
-                setTimeout(function() {
-                    processColumn(elementId, url);
-                }, 10000); 
+                setTimeout(function() { loadData(elementId, url); }, 10000); 
             }
        }
 
-       // === 4. JALANKAN SAAT LOAD ===
        $(document).ready(function(){
-            jam();
-
-            // Jalankan Kolom KIRI (Non-Racikan)
-            processColumn('#data-nonracikan', "<?= site_url('antrian-farmasi/get-non-racikan') ?>");
-
-            // Jalankan Kolom KANAN (Racikan) - Secara Terpisah
-            // Beri jeda sedikit (500ms) agar request server tidak bentrok persis
+            updateClock();
+            loadData('#data-nonracikan', "<?= site_url('antrian-farmasi/get-non-racikan') ?>");
             setTimeout(function(){
-                processColumn('#data-racikan', "<?= site_url('antrian-farmasi/get-racikan') ?>");
-            }, 500);
+                loadData('#data-racikan', "<?= site_url('antrian-farmasi/get-racikan') ?>");
+            }, 1500);
        });
     </script>
 </body>

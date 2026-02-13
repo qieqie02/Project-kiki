@@ -13,51 +13,52 @@ class CekDoubleModel extends Model
         $this->db = \Config\Database::connect();
     }
 
-    // Helper Filter Tindakan (Kode ATAU Nama)
-    // $input: string inputan user (bisa kode dipisah koma, atau kata kunci nama)
-    // $colKode: nama kolom kode tindakan di tabel (misal: r.kd_jenis_prw)
-    // $colNama: nama kolom nama tindakan di tabel join (misal: jp.nm_perawatan)
+    /**
+     * Helper Filter Tindakan (Bisa Kode dipisah koma ATAU Nama Tindakan)
+     */
     private function getFilterQuery($input, $colKode, $colNama)
     {
-        if (empty($input)) return ""; 
+        if (empty($input)) return "";
 
         $input = trim($input);
-        $db = $this->db; // Simpan instance DB di variabel lokal
+        $db = $this->db;
 
         // Skenario 1: Input mengandung koma (Daftar Kode)
         if (strpos($input, ',') !== false) {
             $codes = array_map('trim', explode(',', $input));
-            
-            // Manual escape array loop agar aman dari error closure scope
             $escaped_codes = [];
             foreach ($codes as $c) {
                 if (!empty($c)) {
                     $escaped_codes[] = $db->escape($c);
                 }
             }
-            
             if (empty($escaped_codes)) return "";
-
             $codes_string = implode(", ", $escaped_codes);
             return " AND $colKode IN ($codes_string) ";
-        } 
-        
-        // Skenario 2: Input tunggal (Bisa Kode atau Nama)
-        // Cek apakah input terlihat seperti kode (P + angka) atau teks bebas
-        // Logika: Cari berdasarkan Kode ATAU Nama (LIKE)
-        
+        }
+
+        // Skenario 2: Input tunggal (Bisa Kode atau Nama LIKE)
         $k = $db->escapeLikeString($input);
-        // Tambahkan tanda kutip manual untuk exact match kode
-        $exactInput = $db->escape($input); 
-        
+        $exactInput = $db->escape($input);
         return " AND ($colKode = $exactInput OR $colNama LIKE '%$k%') ";
     }
 
-    // 1. Ralan
-    public function getDoubleRalan($tgl1, $tgl2, $input_tindakan = '')
+    /**
+     * Helper Filter Pasien (No. RM ATAU No. Rawat)
+     */
+    private function getPasienFilter($input)
     {
-        // colKode: r.kd_jenis_prw, colNama: jp.nm_perawatan
+        if (empty($input)) return "";
+        $input = $this->db->escapeLikeString(trim($input));
+        // Menggunakan alias 'reg' karena tabel reg_periksa di-join sebagai reg di semua query utama
+        return " AND (reg.no_rawat LIKE '%$input%' OR reg.no_rkm_medis LIKE '%$input%') ";
+    }
+
+    // 1. Rawat Jalan - Pastikan ada parameter $search_pasien di ujung
+    public function getDoubleRalan($tgl1, $tgl2, $input_tindakan = '', $search_pasien = '')
+    {
         $filter = $this->getFilterQuery($input_tindakan, 'r.kd_jenis_prw', 'jp.nm_perawatan');
+        $filterPasien = $this->getPasienFilter($search_pasien); // Ini kunci pencariannya
 
         $sql = "SELECT r.no_rawat, reg.no_rkm_medis, p.nm_pasien, d.nm_dokter, r.kd_dokter, 
                     r.kd_jenis_prw, jp.nm_perawatan, r.tgl_perawatan, r.biaya_rawat,
@@ -68,7 +69,7 @@ class CekDoubleModel extends Model
                 INNER JOIN dokter d ON r.kd_dokter = d.kd_dokter
                 INNER JOIN jns_perawatan jp ON r.kd_jenis_prw = jp.kd_jenis_prw
                 WHERE r.tgl_perawatan BETWEEN ? AND ? 
-                $filter
+                $filter $filterPasien
                 GROUP BY r.no_rawat, r.kd_jenis_prw, r.kd_dokter, r.tgl_perawatan
                 HAVING COUNT(*) > 1
                 ORDER BY r.tgl_perawatan DESC";
@@ -76,10 +77,11 @@ class CekDoubleModel extends Model
         return $this->db->query($sql, [$tgl1, $tgl2])->getResultArray();
     }
 
-    // 2. Ranap
-    public function getDoubleRanap($tgl1, $tgl2, $input_tindakan = '')
+    // 2. Rawat Inap - Pastikan ada parameter $search_pasien di ujung
+    public function getDoubleRanap($tgl1, $tgl2, $input_tindakan = '', $search_pasien = '')
     {
         $filter = $this->getFilterQuery($input_tindakan, 'r.kd_jenis_prw', 'jp.nm_perawatan');
+        $filterPasien = $this->getPasienFilter($search_pasien);
 
         $sql = "SELECT r.no_rawat, reg.no_rkm_medis, p.nm_pasien, d.nm_dokter, r.kd_dokter,
                     r.kd_jenis_prw, jp.nm_perawatan, r.tgl_perawatan, r.biaya_rawat,
@@ -90,7 +92,7 @@ class CekDoubleModel extends Model
                 INNER JOIN dokter d ON r.kd_dokter = d.kd_dokter
                 INNER JOIN jns_perawatan_inap jp ON r.kd_jenis_prw = jp.kd_jenis_prw
                 WHERE r.tgl_perawatan BETWEEN ? AND ? 
-                $filter
+                $filter $filterPasien
                 GROUP BY r.no_rawat, r.kd_jenis_prw, r.kd_dokter, r.tgl_perawatan
                 HAVING COUNT(*) > 1
                 ORDER BY r.tgl_perawatan DESC";
@@ -98,10 +100,11 @@ class CekDoubleModel extends Model
         return $this->db->query($sql, [$tgl1, $tgl2])->getResultArray();
     }
 
-    // 3. Radiologi
-    public function getDoubleRadiologi($tgl1, $tgl2, $input_tindakan = '')
+    // 3. Radiologi - Pastikan ada parameter $search_pasien di ujung
+    public function getDoubleRadiologi($tgl1, $tgl2, $input_tindakan = '', $search_pasien = '')
     {
         $filter = $this->getFilterQuery($input_tindakan, 'r.kd_jenis_prw', 'jp.nm_perawatan');
+        $filterPasien = $this->getPasienFilter($search_pasien);
         
         $sql = "SELECT r.no_rawat, reg.no_rkm_medis, p.nm_pasien, d.nm_dokter, r.kd_dokter,
                     r.kd_jenis_prw, jp.nm_perawatan, r.tgl_periksa as tgl_perawatan, r.biaya as biaya_rawat,
@@ -112,17 +115,18 @@ class CekDoubleModel extends Model
                 INNER JOIN dokter d ON r.kd_dokter = d.kd_dokter
                 INNER JOIN jns_perawatan_radiologi jp ON r.kd_jenis_prw = jp.kd_jenis_prw
                 WHERE r.tgl_periksa BETWEEN ? AND ? 
-                $filter
+                $filter $filterPasien
                 GROUP BY r.no_rawat, r.kd_jenis_prw, r.kd_dokter, r.tgl_periksa
                 HAVING COUNT(*) > 1
                 ORDER BY r.tgl_periksa DESC";
         return $this->db->query($sql, [$tgl1, $tgl2])->getResultArray();
     }
 
-    // 4. Laborat
-    public function getDoubleLaborat($tgl1, $tgl2, $input_tindakan = '')
+    // 4. Laborat - Pastikan ada parameter $search_pasien di ujung
+    public function getDoubleLaborat($tgl1, $tgl2, $input_tindakan = '', $search_pasien = '')
     {
         $filter = $this->getFilterQuery($input_tindakan, 'r.kd_jenis_prw', 'jp.nm_perawatan');
+        $filterPasien = $this->getPasienFilter($search_pasien);
         
         $sql = "SELECT r.no_rawat, reg.no_rkm_medis, p.nm_pasien, d.nm_dokter, r.kd_dokter,
                     r.kd_jenis_prw, jp.nm_perawatan, r.tgl_periksa as tgl_perawatan, r.biaya as biaya_rawat,
@@ -133,39 +137,77 @@ class CekDoubleModel extends Model
                 INNER JOIN dokter d ON r.kd_dokter = d.kd_dokter
                 INNER JOIN jns_perawatan_lab jp ON r.kd_jenis_prw = jp.kd_jenis_prw
                 WHERE r.tgl_periksa BETWEEN ? AND ? 
-                $filter
+                $filter $filterPasien
                 GROUP BY r.no_rawat, r.kd_jenis_prw, r.kd_dokter, r.tgl_periksa
                 HAVING COUNT(*) > 1
                 ORDER BY r.tgl_periksa DESC";
         return $this->db->query($sql, [$tgl1, $tgl2])->getResultArray();
     }
 
-    // Detail & Delete tetap sama seperti sebelumnya
+    /**
+     * Detail Rows: Menampilkan detail data ganda termasuk hasil Lab & Rad
+     */
     public function getDetailRows($tab, $no_rawat, $kd_jenis_prw, $kd_dokter, $tgl_perawatan)
     {
-        $table = ''; $colTgl = 'tgl_perawatan'; $colJam = 'jam_rawat'; $colBiaya = 'biaya_rawat';
-        
-        if ($tab == 'ralan') $table = 'rawat_jl_drpr';
-        elseif ($tab == 'ranap') $table = 'rawat_inap_drpr';
-        elseif ($tab == 'radiologi') { $table = 'periksa_radiologi'; $colTgl = 'tgl_periksa'; $colJam = 'jam'; $colBiaya = 'biaya'; }
-        elseif ($tab == 'laborat') { $table = 'periksa_lab'; $colTgl = 'tgl_periksa'; $colJam = 'jam'; $colBiaya = 'biaya'; }
+        if ($tab == 'radiologi') {
+            $sql = "SELECT r.*, r.jam as jam_input, r.tgl_periksa as tgl_input, r.biaya as biaya_final, r.nip,
+                        (SELECT hr.hasil FROM hasil_radiologi hr 
+                         WHERE hr.no_rawat = r.no_rawat 
+                           AND hr.tgl_periksa = r.tgl_periksa 
+                           AND hr.jam = r.jam 
+                         LIMIT 1) as hasil_pemeriksaan
+                    FROM periksa_radiologi r
+                    WHERE r.no_rawat = ? 
+                      AND r.kd_jenis_prw = ? 
+                      AND r.kd_dokter = ? 
+                      AND r.tgl_periksa = ?
+                    ORDER BY r.jam DESC";
+            return $this->db->query($sql, [$no_rawat, $kd_jenis_prw, $kd_dokter, $tgl_perawatan])->getResultArray();
 
-        $sql = "SELECT *, $colJam as jam_input, $colTgl as tgl_input, $colBiaya as biaya_final, nip
+        } elseif ($tab == 'laborat') {
+            $sql = "SELECT r.*, r.jam as jam_input, r.tgl_periksa as tgl_input, r.biaya as biaya_final, r.nip,
+                        (SELECT GROUP_CONCAT(CONCAT('<b>', tl.Pemeriksaan, '</b>: ', dpl.nilai, ' ', tl.satuan) SEPARATOR '<br>')
+                         FROM detail_periksa_lab dpl
+                         INNER JOIN template_laboratorium tl ON dpl.id_template = tl.id_template
+                         WHERE dpl.no_rawat = r.no_rawat 
+                           AND dpl.kd_jenis_prw = r.kd_jenis_prw 
+                           AND dpl.tgl_periksa = r.tgl_periksa 
+                           AND dpl.jam = r.jam) as hasil_pemeriksaan
+                    FROM periksa_lab r
+                    WHERE r.no_rawat = ? 
+                      AND r.kd_jenis_prw = ? 
+                      AND r.kd_dokter = ? 
+                      AND r.tgl_periksa = ?
+                    ORDER BY r.jam DESC";
+            return $this->db->query($sql, [$no_rawat, $kd_jenis_prw, $kd_dokter, $tgl_perawatan])->getResultArray();
+        }
+
+        // Default untuk Ralan & Ranap
+        $table = ($tab == 'ralan') ? 'rawat_jl_drpr' : 'rawat_inap_drpr';
+        $sql = "SELECT *, jam_rawat as jam_input, tgl_perawatan as tgl_input, biaya_rawat as biaya_final, nip
                 FROM $table 
-                WHERE no_rawat = ? AND kd_jenis_prw = ? AND kd_dokter = ? AND $colTgl = ?
-                ORDER BY $colJam DESC";
+                WHERE no_rawat = ? AND kd_jenis_prw = ? AND kd_dokter = ? AND tgl_perawatan = ?
+                ORDER BY jam_rawat DESC";
 
         return $this->db->query($sql, [$no_rawat, $kd_jenis_prw, $kd_dokter, $tgl_perawatan])->getResultArray();
     }
 
+    /**
+     * Delete Item: Menghapus 1 baris data ganda
+     */
     public function deleteItem($tab, $whereData)
     {
         $table = ''; $colTgl = 'tgl_perawatan'; $colJam = 'jam_rawat';
         
-        if ($tab == 'ralan') $table = 'rawat_jl_drpr';
-        elseif ($tab == 'ranap') $table = 'rawat_inap_drpr';
-        elseif ($tab == 'radiologi') { $table = 'periksa_radiologi'; $colTgl = 'tgl_periksa'; $colJam = 'jam'; }
-        elseif ($tab == 'laborat') { $table = 'periksa_lab'; $colTgl = 'tgl_periksa'; $colJam = 'jam'; }
+        if ($tab == 'ralan') {
+            $table = 'rawat_jl_drpr';
+        } elseif ($tab == 'ranap') {
+            $table = 'rawat_inap_drpr';
+        } elseif ($tab == 'radiologi') { 
+            $table = 'periksa_radiologi'; $colTgl = 'tgl_periksa'; $colJam = 'jam'; 
+        } elseif ($tab == 'laborat') { 
+            $table = 'periksa_lab'; $colTgl = 'tgl_periksa'; $colJam = 'jam'; 
+        }
 
         $where = [
             'no_rawat'     => $whereData['no_rawat'],
@@ -174,7 +216,11 @@ class CekDoubleModel extends Model
             $colTgl        => $whereData['tgl_perawatan'],
             $colJam        => $whereData['jam_rawat']
         ];
-        if(isset($whereData['nip']) && !empty($whereData['nip'])) $where['nip'] = $whereData['nip'];
+        
+        // Tambahkan filter NIP jika dikirim untuk akurasi penghapusan
+        if(isset($whereData['nip']) && !empty($whereData['nip'])) {
+            $where['nip'] = $whereData['nip'];
+        }
 
         return $this->db->table($table)->where($where)->delete();
     }

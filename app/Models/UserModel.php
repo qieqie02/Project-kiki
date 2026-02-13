@@ -1,12 +1,9 @@
 <?php
-
 namespace App\Models;
-
 use CodeIgniter\Model;
 
-class UserModel extends Model
-{
+class UserModel extends Model {
     protected $table = 'users';
     protected $primaryKey = 'id';
-    protected $allowedFields = ['username', 'password', 'nama', 'role', 'last_login'];
+    protected $allowedFields = ['username', 'nama', 'password', 'role', 'last_login']; 
 }

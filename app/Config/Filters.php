@@ -21,7 +21,7 @@ class Filters extends BaseFilters
         'honeypot'      => Honeypot::class,
         'invalidchars'  => InvalidChars::class,
         'secureheaders' => SecureHeaders::class,
-        'cors'          => Cors::class,
+        'cors'          => Cors::class, // Cukup satu saja di sini
         'forcehttps'    => ForceHTTPS::class,
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
@@ -30,7 +30,10 @@ class Filters extends BaseFilters
 
     public array $globals = [
         'before' => [
-            // 1. FILTER AUTH (Cek Login)
+            // 1. CORS HARUS PALING ATAS
+            'cors', 
+
+            // 2. FILTER AUTH (Cek Login)
             'auth' => [
                 'except' => [
                     '/', 
@@ -42,11 +45,18 @@ class Filters extends BaseFilters
                     'antrian-farmasi/*', 
                     'monitoring-poli', 
                     'monitoring-poli/*',
-                    'monitoring-waktu', 'monitoring-waktu/*' // TAMBAHKAN INI
+                    'monitoring-waktu', 
+                    'monitoring-waktu/*',
+                    'antrian',          // Antrian diizinkan tanpa login
+                    'antrian/*',         // Method ambilDataJson diizinkan
+                    'monitoring-poli/get-data',
+                    'darurat-stok', 'darurat-stok/*', // TAMBAHKAN INI
+                    'monitoring-stok',                // TAMBAHKAN INI
+                    'tidak-bergerak', 'tidak-bergerak/*' 
                 ]
             ],
 
-            // 2. FILTER CSRF (Token Keamanan)
+            // 3. FILTER CSRF
             'csrf' => [
                 'except' => [
                     'login/*',
@@ -57,7 +67,10 @@ class Filters extends BaseFilters
                     'aplicare/*',
                     'informasi-bed',
                     'monitoring-waktu/get-data',
-                    'monitoring-waktu/get-detail' // TAMBAHKAN INI
+                    'monitoring-waktu/get-detail', 
+                    'antrian/ambilDataJson', // CSRF dikecualikan untuk AJAX antrian
+                    'darurat-stok/cetak',
+                    'tidak-bergerak/cetak' 
                 ]
             ],
         ],
@@ -66,11 +79,6 @@ class Filters extends BaseFilters
         ],
     ];
 
-    // ... sisa kode ke bawah tetap sama ...
     public array $methods = [];
     public array $filters = [];
-    public array $required = [
-        'before' => ['forcehttps', 'pagecache'],
-        'after' => ['pagecache', 'performance', 'toolbar'],
-    ];
 }

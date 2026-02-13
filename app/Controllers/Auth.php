@@ -1,59 +1,39 @@
 <?php
 
 namespace App\Controllers;
-
 use App\Models\UserModel;
 
-class Auth extends BaseController
-{
+class Auth extends BaseController {
     public function index()
     {
-        // Jika sudah login, JANGAN lempar ke '/', tapi ke halaman dashboard (misal: laporan)
         if (session()->get('logged_in')) {
-            return redirect()->to('dashboard'); // <--- GANTI INI
+            return redirect()->to(base_url('dashboard'));
         }
         return view('auth/login');
     }
-
-    public function login()
-    {
-        $session = session();
+    
+    public function login() {
         $model = new UserModel();
-        
         $username = $this->request->getVar('username');
         $password = $this->request->getVar('password');
-        
-        $data = $model->where('username', $username)->first();
-        
-        if ($data) {
-            $pass = $data['password'];
-            // Verifikasi Password Hash
-            if (password_verify($password, $pass)) {
-                $ses_data = [
-                    'id'        => $data['id'],
-                    'username'  => $data['username'],
-                    'nama'      => $data['nama'],
-                    'role'      => $data['role'],
-                    'logged_in' => TRUE
-                ];
-                $session->set($ses_data);
-                
-                // Update Last Login
-                $model->update($data['id'], ['last_login' => date('Y-m-d H:i:s')]);
+        $user = $model->where('username', $username)->first();
 
-                return redirect()->to('/');
-            } else {
-                $session->setFlashdata('msg', 'Password Salah');
-                return redirect()->to('/login');
-            }
+        if ($user && password_verify($password, $user['password'])) {
+            $ses_data = [
+                'user_id'   => $user['id'], // WAJIB user_id
+                'username'  => $user['username'],
+                'nama'      => $user['nama'],
+                'role'      => $user['role'],
+                'logged_in' => TRUE
+            ];
+            session()->set($ses_data);
+            return redirect()->to(base_url('dashboard'));
         } else {
-            $session->setFlashdata('msg', 'Username Tidak Ditemukan');
-            return redirect()->to('/login');
+            return redirect()->to('/login')->with('msg', 'Login Gagal');
         }
     }
 
-    public function logout()
-    {
+    public function logout() {
         session()->destroy();
         return redirect()->to('/login');
     }

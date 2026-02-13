@@ -13,67 +13,58 @@ class AuthFilter implements FilterInterface
         $session = session();
 
         // 1. Cek Login
-        // Jika belum login, tendang ke halaman login
         if (!$session->get('logged_in')) {
             return redirect()->to('/login');
         }
 
-        // ---------------------------------------------------------
-        // LOGIKA HAK AKSES (MENU BASED)
-        // ---------------------------------------------------------
-        
         $role = $session->get('role');
+        
+        // --- PERBAIKAN DI SINI ---
+        // Ganti 'id' menjadi 'user_id' agar sesuai dengan Auth Controller Anda
+        $userId = $session->get('user_id'); 
 
-        // A. Jika Admin, loloskan semua (Bypass)
+        // 2. Jika Admin, bypass
         if ($role == 'admin') {
             return;
         }
 
-        // B. Dapatkan URL yang sedang diakses
+        // 3. Ambil URL (Path)
         $uri = service('uri');
-        
-        // Jika di halaman utama (root), biarkan lewat
-        if ($uri->getTotalSegments() == 0) {
+        $currentPath = trim($uri->getPath(), '/');
+
+        // 4. Whitelist
+        $whitelist = ['', 'dashboard', 'logout', 'profile']; 
+        if (in_array($currentPath, $whitelist)) {
             return;
         }
 
-        $segment1 = $uri->getSegment(1); // Contoh: 'laporan', 'keuangan'
-
-        // C. Pengecualian untuk route tertentu (Dashboard, Logout, dll)
-        // Route ini bisa diakses semua user yang sudah login
-        $whitelist = ['dashboard', 'logout', 'profile']; 
-        if (in_array($segment1, $whitelist)) {
-            return;
-        }
-
-        // D. Cek Database: Apakah menu ini terdaftar & user punya akses?
         $db = \Config\Database::connect();
 
-        // Cari menu berdasarkan URL (Segment 1)
-        // Kita pakai LIKE agar 'laporan/rekap' tetap kena filter 'laporan'
+        // 5. Cari Menu berdasarkan URL yang sama persis di DB
         $menu = $db->table('menus')
-                   ->like('url', $segment1) 
+                   ->where('url', $currentPath)
                    ->get()
                    ->getRow();
 
-        // Jika menu ditemukan di database, kita cek izin user
         if ($menu) {
+            // 6. Cek Akses menggunakan $userId yang sudah diperbaiki
             $hasAccess = $db->table('user_access')
-                         ->where('user_id', $session->get('id'))
+                         ->where('user_id', $userId)
                          ->where('menu_id', $menu->id)
                          ->countAllResults();
 
             if ($hasAccess == 0) {
-                // E. Jika tidak punya akses, stop dan tampilkan pesan
+                // Tampilkan pesan 403
                 $response = service('response');
                 $response->setStatusCode(403);
                 $response->setBody('
-                    <div style="text-align:center; margin-top:50px; font-family:sans-serif;">
-                        <h1 style="color:red; font-size:50px;">403</h1>
+                    <div style="text-align:center; margin-top:100px; font-family:sans-serif;">
+                        <h1 style="color:#d9534f; font-size:60px;">403</h1>
                         <h2>Akses Ditolak!</h2>
-                        <p>Maaf, User <b>'.strtoupper($session->get('nama')).'</b> tidak memiliki izin untuk mengakses menu ini.</p>
+                        <p>User <b>'.strtoupper($session->get('nama')).'</b> tidak punya izin ke menu ini.</p>
+                        <p>Path: <i>'.$currentPath.'</i></p>
                         <br>
-                        <a href="'.base_url('/').'" style="background:#0d47a1; color:white; padding:10px 20px; text-decoration:none; border-radius:5px;">Kembali ke Dashboard</a>
+                        <a href="'.base_url('dashboard').'" style="background:#0d47a1; color:white; padding:10px 20px; text-decoration:none; border-radius:5px;">Kembali</a>
                     </div>
                 ');
                 return $response;
@@ -81,8 +72,5 @@ class AuthFilter implements FilterInterface
         }
     }
 
-    public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
-    {
-        // Do nothing
-    }
+    public function after(RequestInterface $request, ResponseInterface $response, $arguments = null) {}
 }

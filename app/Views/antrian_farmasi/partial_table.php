@@ -1,67 +1,75 @@
 <?php if (!empty($antrian) && is_array($antrian)) : ?>
-    <table class="data-table">
+    <table class="modern-table">
         <thead>
             <tr>
                 <th width="15%">No. RM</th>
-                <th width="30%">Pasien</th>
-                <th width="25%">Dokter</th>
-                <th width="15%">Klinik</th>
-                <th width="15%">Status</th>
+                <th width="35%">Pasien</th>
+                <th width="30%">Dokter/Klinik</th>
+                <th width="20%">Status</th>
             </tr>
         </thead>
         <tbody>
             <?php foreach ($antrian as $row) : ?>
                 <?php 
-                    // === 1. LOGIKA SENSOR NO. RM (Tetap) ===
+                    // === 1. LOGIKA SENSOR NO. RM ===
                     $rm_asli = $row['no_rkm_medis'];
                     $rm_sensor = substr($rm_asli, 0, 4) . '**';
 
                     // === 2. LOGIKA SENSOR NAMA PASIEN (VOKAL DI-MASKING) ===
-                    // Request: Masking huruf A I U E O
                     $nama_asli = trim($row['nm_pasien']);
-                    
-                    // str_ireplace = Case Insensitive (Huruf besar/kecil dianggap sama)
-                    // Mengganti A, I, U, E, O dengan *
                     $nama_display = str_ireplace(['a', 'i', 'u', 'e', 'o'], '*', $nama_asli);
                     
-                    // === 3. LOGIKA SINGKAT NAMA DOKTER (Tetap) ===
+                    // === 3. LOGIKA SINGKAT NAMA DOKTER ===
                     $nm_dokter = $row['nm_dokter'];
-                    if(strlen($nm_dokter) > 20) {
-                        $nm_dokter = substr($nm_dokter, 0, 20) . '..';
+                    if(strlen($nm_dokter) > 25) {
+                        $nm_dokter = substr($nm_dokter, 0, 25) . '..';
                     }
                 ?>
 
                 <tr>
-                    <!-- No RM -->
-                    <td style="font-family: monospace; font-weight: bold; font-size: 1.1rem;">
-                        <?= esc($rm_sensor) ?>
+                    <!-- No RM dengan style Orbitron/Digital -->
+                    <td>
+                        <span class="queue-number" style="font-size: 1.2rem; letter-spacing: 1px;">
+                            <?= esc($rm_sensor) ?>
+                        </span>
                     </td>
                     
                     <!-- Nama Pasien (Vokal disensor) -->
-                    <td style="text-transform: uppercase; font-weight:600;">
-                        <?= esc($nama_display) ?>
+                    <td style="text-align: left !important;">
+                        <div style="font-weight: 800; font-size: 1.3rem; color: #1e293b; text-transform: uppercase;">
+                            <?= esc($nama_display) ?>
+                        </div>
                     </td>
                     
-                    <!-- Nama Dokter -->
-                    <td style="font-size: 0.95rem; color: #1565c0;">
-                        <?= esc($nm_dokter) ?>
-                    </td>
-
-                    <!-- Klinik -->
-                    <td style="font-size: 0.95rem;">
-                        <?= esc($row['nm_poli']) ?>
+                    <!-- Nama Dokter & Klinik (Digabung agar ringkas) -->
+                    <td style="text-align: left !important;">
+                        <div style="font-size: 1rem; font-weight: 600; color: #2563eb;">
+                            <i class="material-icons" style="font-size: 1rem; vertical-align: middle;">person</i> 
+                            <?= esc($nm_dokter) ?>
+                        </div>
+                        <div style="font-size: 0.85rem; color: #64748b; margin-top: 4px;">
+                            <i class="material-icons" style="font-size: 0.9rem; vertical-align: middle;">meeting_room</i> 
+                            <?= esc($row['nm_poli']) ?>
+                        </div>
                     </td>
                     
-                    <!-- Status -->
-                    <td>
+                    <!-- Status dengan Badge Modern -->
+                    <td style="width: 25%; text-align: center;">
                         <?php if ($row['jam_validasi'] == '00:00:00' || $row['jam_validasi'] == null) : ?>
-                            <span class="new badge orange darken-2" data-badge-caption="Proses" style="float:none; border-radius:4px; font-weight:bold;"></span>
-                        <?php else : ?>
-                            <div style="color: #2e7d32; font-weight:bold; font-size: 0.9rem; display:flex; align-items:center;">
-                                <i class="material-icons" style="font-size:1rem; margin-right:3px;">verified</i>
-                                Tervalidasi
+                            <!-- TAMPILAN PROSES -->
+                            <div class="status-badge status-proses">
+                                <i class="material-icons" style="margin-right: 8px; font-size: 1.8rem;">autorenew</i>
+                                PROSES
                             </div>
-                            <small style="color:#555;"><?= esc(substr($row['jam_validasi'], 0, 5)) ?></small>
+                        <?php else : ?>
+                            <!-- TAMPILAN SIAP AMBIL -->
+                            <div class="status-badge status-siap">
+                                <i class="material-icons" style="margin-right: 8px; font-size: 2rem;">check_circle</i>
+                                TERVALIDASI
+                            </div>
+                            <div style="margin-top: 8px; font-weight: bold; color: #065f46; font-size: 1.1rem; background: rgba(255,255,255,0.5); border-radius: 5px; display: inline-block; padding: 2px 10px;">
+                                JAM: <?= esc(substr($row['jam_validasi'], 0, 5)) ?>
+                            </div>
                         <?php endif; ?>
                     </td>
                 </tr>
@@ -70,7 +78,9 @@
     </table>
 <?php else : ?>
     <div class="msg-empty">
-        <i class="material-icons" style="font-size: 3.5rem; color: #757575; opacity: 0.7;">assignment_turned_in</i><br>
-        <span style="color: #424242; font-weight: 500;">Tidak ada antrian</span>
+        <div style="background: rgba(255,255,255,0.5); padding: 30px; border-radius: 20px; border: 1px dashed #cbd5e1;">
+            <i class="material-icons" style="font-size: 4rem; color: #94a3b8;">hourglass_empty</i>
+            <p style="color: #64748b; font-weight: 600; font-size: 1.2rem; margin-top: 10px;">Belum Ada Antrian</p>
+        </div>
     </div>
 <?php endif; ?>

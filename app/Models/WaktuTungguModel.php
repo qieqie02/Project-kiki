@@ -27,32 +27,27 @@ class WaktuTungguModel extends Model
             TIMESTAMPDIFF(MINUTE, CONCAT(rp.tgl_registrasi,' ',rp.jam_reg), CONCAT(rp.tgl_registrasi,' ', IFNULL(ro.jam_peresepan, '23:59:00'))) as tunggu_dokter,
             TIMESTAMPDIFF(MINUTE, CONCAT(ro.tgl_peresepan,' ',ro.jam_peresepan), CONCAT(ro.tgl_perawatan,' ',ro.jam)) as tunggu_farmasi
         FROM reg_periksa rp
-        JOIN pasien p ON rp.no_rkm_medis = p.no_rkm_medis
-        JOIN poliklinik pl ON rp.kd_poli = pl.kd_poli
-        JOIN dokter d ON rp.kd_dokter = d.kd_dokter
-        LEFT JOIN resep_obat ro ON rp.no_rawat = ro.no_rawat
-        
-        WHERE rp.tgl_registrasi BETWEEN ? AND ?
-        AND rp.status_lanjut = 'Ralan'
-        AND rp.stts != 'Batal' ";
+            JOIN pasien p ON rp.no_rkm_medis = p.no_rkm_medis
+            JOIN poliklinik pl ON rp.kd_poli = pl.kd_poli
+            JOIN dokter d ON rp.kd_dokter = d.kd_dokter
+            LEFT JOIN resep_obat ro ON rp.no_rawat = ro.no_rawat
+            WHERE rp.tgl_registrasi BETWEEN ? AND ?
+            AND rp.status_lanjut = 'Ralan'
+            AND rp.stts != 'Batal' ";
 
-        // Binding Parameter Awal
-        $params = [$tgl_awal, $tgl_akhir];
+    $params = [$tgl_awal, $tgl_akhir];
 
-        // Tambahan Filter Poli
-        if (!empty($nm_poli)) {
-            $sql .= " AND pl.nm_poli LIKE ? ";
-            $params[] = "%$nm_poli%";
-        }
-
-        // Tambahan Filter Dokter
-        if (!empty($nm_dokter)) {
-            $sql .= " AND d.nm_dokter LIKE ? ";
-            $params[] = "%$nm_dokter%";
-        }
-
-        $sql .= " ORDER BY rp.tgl_registrasi DESC, rp.jam_reg DESC";
-
-        return $this->db->query($sql, $params)->getResultArray();
+    if (!empty($kd_poli)) {
+        $sql .= " AND rp.kd_poli = ? "; // Pakai Kode
+        $params[] = $kd_poli;
     }
+
+    if (!empty($kd_dokter)) {
+        $sql .= " AND rp.kd_dokter = ? "; // Pakai Kode
+        $params[] = $kd_dokter;
+    }
+
+    $sql .= " ORDER BY rp.tgl_registrasi DESC, rp.jam_reg DESC";
+    return $this->db->query($sql, $params)->getResultArray();
+}
 }

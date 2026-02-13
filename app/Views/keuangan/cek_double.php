@@ -13,26 +13,29 @@
             </div>
 
             <!-- Filter Form -->
-            <form id="filterForm" class="row g-3 mb-4 align-items-end">
-                <div class="col-md-2">
-                    <label class="form-label fw-bold">Tanggal Awal</label>
-                    <input type="date" class="form-control" id="tgl1" value="<?= $tgl_awal ?>">
+                <form id="filterForm" class="row g-3 mb-4 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label fw-bold">Tanggal</label>
+                <div class="input-group">
+                    <input type="date" class="form-control form-control-sm" id="tgl1" value="<?= $tgl_awal ?>">
+                    <input type="date" class="form-control form-control-sm" id="tgl2" value="<?= $tgl_akhir ?>">
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label fw-bold">Tanggal Akhir</label>
-                    <input type="date" class="form-control" id="tgl2" value="<?= $tgl_akhir ?>">
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label fw-bold">Tindakan (Kode / Nama)</label>
-                    <textarea class="form-control" id="kd_tindakan" rows="2" placeholder="Masukkan Kode (P001, P002) atau Kata Kunci Nama Tindakan (Misal: Suntik)"></textarea>
-                    <div class="form-text text-muted">Kosongkan untuk mencari semua tindakan ganda.</div>
-                </div>
-                <div class="col-md-2">
-                    <button type="button" class="btn btn-danger w-100" onclick="loadData()">
-                        <i class="fas fa-search me-1"></i> Cari
-                    </button>
-                </div>
-            </form>
+            </div>
+            <!-- INPUT BARU: No. RM / No. Rawat -->
+            <div class="col-md-3">
+                <label class="form-label fw-bold">Pasien (RM / No. Rawat)</label>
+                <input type="text" class="form-control form-control-sm" id="search_pasien" placeholder="Masukkan No. RM atau No. Rawat">
+            </div>
+            <div class="col-md-5">
+                <label class="form-label fw-bold">Tindakan (Kode / Nama)</label>
+                <textarea class="form-control form-control-sm" id="kd_tindakan" rows="1" placeholder="Masukkan Kode atau Nama Tindakan"></textarea>
+            </div>
+            <div class="col-md-2">
+                <button type="button" class="btn btn-danger btn-sm w-100" onclick="loadData()">
+                    <i class="fas fa-search me-1"></i> Cari
+                </button>
+            </div>
+        </form>
 
             <!-- Tabs -->
             <ul class="nav nav-tabs" id="myTab" role="tablist">
@@ -77,7 +80,7 @@
 
 <!-- MODAL DETAIL & HAPUS -->
 <div class="modal fade" id="modalDetail" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-xl"> <!-- Ubah ke modal-xl -->
         <div class="modal-content">
             <div class="modal-header bg-warning text-dark">
                 <h5 class="modal-title fw-bold"><i class="fas fa-edit"></i> Revisi Data Ganda</h5>
@@ -85,7 +88,7 @@
             </div>
             <div class="modal-body">
                 <div class="alert alert-info py-2">
-                    <small><i class="fas fa-info-circle"></i> Hapus data yang duplikat berdasarkan <b>Jam Input</b>. Sisakan 1 data yang valid.</small>
+                    <small><i class="fas fa-info-circle"></i> Periksa <b>Hasil Pemeriksaan</b> untuk memastikan data mana yang benar-benar ganda. Hapus salah satu dan sisakan 1 data valid.</small>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-bordered table-striped mb-0" id="tableDetail">
@@ -93,8 +96,9 @@
                             <tr>
                                 <th>Jam Input</th>
                                 <th>NIP Petugas</th>
+                                <th>Hasil / Detail Pemeriksaan</th> <!-- Kolom Baru -->
                                 <th>Biaya</th>
-                                <th width="15%">Opsi</th>
+                                <th width="10%">Opsi</th>
                             </tr>
                         </thead>
                         <tbody></tbody>
@@ -139,11 +143,15 @@
     });
 
     function loadData() {
+    // Ambil nilai dari input teks
+        let medrekVal = $('#search_pasien').val();
+        
         let postData = {
             tab: currentTab,
             tgl1: $('#tgl1').val(),
             tgl2: $('#tgl2').val(),
-            kd_tindakan: $('#kd_tindakan').val()
+            kd_tindakan: $('#kd_tindakan').val(),
+            search_pasien: medrekVal // Pastikan nama key ini sama dengan di Controller
         };
         postData[csrfName] = csrfHash;
 
@@ -157,10 +165,6 @@
             success: function(response) {
                 if(response.token) csrfHash = response.token;
                 renderTable(response.data);
-            },
-            error: function(xhr, status, error) {
-                console.error(xhr.responseText);
-                $('#dataTable tbody').html('<tr><td colspan="9" class="text-center text-danger">Gagal memuat data.</td></tr>');
             }
         });
     }
@@ -201,46 +205,60 @@
     }
 
     function showDetail(no_rawat, kd_tindakan, kd_dokter, tanggal) {
-        let postData = {
-            tab: currentTab,
-            no_rawat: no_rawat,
-            kd_tindakan: kd_tindakan,
-            kd_dokter: kd_dokter,
-            tanggal: tanggal
-        };
-        postData[csrfName] = csrfHash;
+    // 1. Siapkan data POST
+    let postData = {
+        tab: currentTab,
+        no_rawat: no_rawat,
+        kd_tindakan: kd_tindakan,
+        kd_dokter: kd_dokter,
+        tanggal: tanggal
+    };
 
-        $('#tableDetail tbody').html('<tr><td colspan="4" class="text-center">Loading detail...</td></tr>');
-        
-        // Tampilkan modal menggunakan instance global
-        myModal.show();
+    // 2. Masukkan CSRF Token
+    postData[csrfName] = csrfHash;
 
-        $.ajax({
-            url: '<?= base_url("cekdouble/detail") ?>',
-            method: 'POST',
-            data: postData,
-            dataType: 'json',
-            success: function(response) {
-                if(response.token) csrfHash = response.token;
-                renderDetailTable(response.data);
-            },
-            error: function(xhr) {
-                console.error(xhr.responseText);
-                $('#tableDetail tbody').html('<tr><td colspan="4" class="text-center text-danger">Gagal mengambil detail.</td></tr>');
+    // 3. Tampilkan loading dengan colspan="5" (sesuai jumlah kolom baru)
+    $('#tableDetail tbody').html('<tr><td colspan="5" class="text-center py-4"><i class="fas fa-spinner fa-spin fa-2x"></i><br>Memuat detail pemeriksaan...</td></tr>');
+    
+    // 4. Buka Modal
+    myModal.show();
+
+    // 5. Eksekusi AJAX
+    $.ajax({
+        // Gunakan URL yang konsisten dengan route
+        url: '<?= base_url("cekdouble/getDetail") ?>', 
+        method: 'POST',
+        data: postData,
+        dataType: 'json',
+        success: function(response) {
+            // PENTING: Selalu perbarui CSRF Hash setiap kali mendapat respon dari server
+            if(response.token) {
+                csrfHash = response.token;
             }
-        });
-    }
+            
+            // Panggil fungsi render tabel detail
+            renderDetailTable(response.data);
+        },
+        error: function(xhr) {
+            // Jika error 404, cek console log untuk melihat URL mana yang dipanggil
+            console.error("Status:", xhr.status);
+            console.error("Response:", xhr.responseText);
+            
+            $('#tableDetail tbody').html(`<tr><td colspan="5" class="text-center text-danger">
+                <i class="fas fa-exclamation-circle"></i> Gagal mengambil detail (Error ${xhr.status}).<br>
+                <small>${xhr.statusText}</small>
+            </td></tr>`);
+        }
+    });
+}
 
     function renderDetailTable(data) {
         let html = '';
         if(!data || data.length === 0) {
-             html = '<tr><td colspan="4" class="text-center text-muted">Data tidak ditemukan.</td></tr>';
+            html = '<tr><td colspan="5" class="text-center text-muted">Data tidak ditemukan.</td></tr>';
         } else {
-            // Cek sisa data
             if(data.length === 1) {
-                $('#tableDetail tbody').html('<tr><td colspan="4" class="text-center text-success fw-bold bg-light p-3"><i class="fas fa-check"></i> Data sudah bersih (Tersisa 1).</td></tr>');
-                
-                // PENTING: Update data utama di background, JANGAN reload halaman
+                $('#tableDetail tbody').html('<tr><td colspan="5" class="text-center text-success fw-bold bg-light p-3"><i class="fas fa-check"></i> Data sudah bersih (Tersisa 1).</td></tr>');
                 setTimeout(() => { loadData(); }, 1000); 
                 return;
             }
@@ -256,12 +274,26 @@
                 };
                 let jsonParams = JSON.stringify(params).replace(/"/g, "&quot;");
 
+                // Logika tampilan kolom hasil
+                let infoDetail = '-';
+                if (currentTab === 'laborat' || currentTab === 'radiologi') {
+                    if (row.hasil_pemeriksaan) {
+                        // Jika radiologi, buat teksnya scrollable jika terlalu panjang
+                        infoDetail = (currentTab === 'radiologi') 
+                            ? `<div style="max-height:150px; overflow-y:auto; font-size:0.8rem; white-space:pre-wrap;">${row.hasil_pemeriksaan}</div>`
+                            : `<div style="font-size:0.85rem;">${row.hasil_pemeriksaan}</div>`;
+                    } else {
+                        infoDetail = '<span class="text-danger small"><i class="fas fa-times"></i> Belum ada hasil inputan</span>';
+                    }
+                }
+
                 html += `<tr>
                     <td class="text-center fw-bold align-middle">${row.jam_input}</td>
-                    <td class="align-middle">${row.nip}</td>
+                    <td class="text-center align-middle">${row.nip}</td>
+                    <td class="align-middle">${infoDetail}</td>
                     <td class="text-end align-middle">${formatRupiah(row.biaya_final)}</td>
-                    <td class="text-center">
-                        <button class="btn btn-danger btn-sm" onclick="hapusItem(this, ${jsonParams})">
+                    <td class="text-center align-middle">
+                        <button class="btn btn-outline-danger btn-sm" onclick="hapusItem(this, ${jsonParams})">
                             <i class="fas fa-trash"></i> Hapus
                         </button>
                     </td>
@@ -274,32 +306,30 @@
     function hapusItem(btnElement, params) {
         if(!confirm('Yakin ingin menghapus item ini?')) return;
 
-        // Disable tombol agar tidak klik ganda
         let btn = $(btnElement);
         btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i>');
 
         params['tab'] = currentTab;
-        params[csrfName] = csrfHash;
+        params[csrfName] = csrfHash; // Pakai hash yang terbaru
 
         $.ajax({
-            url: '<?= base_url("cekdouble/delete") ?>',
+            url: '<?= base_url("cekdouble/deleteItem") ?>', // Gunakan deleteItem sesuai route
             method: 'POST',
             data: params,
             dataType: 'json',
             success: function(response) {
-                if(response.token) csrfHash = response.token;
+                if(response.token) csrfHash = response.token; // Update hash lagi
                 
                 if(response.status === 'success') {
-                    // REFRESH DETAIL SAJA, JANGAN LOAD DATA UTAMA DULU
+                    // Refresh modal detail
                     showDetail(params.no_rawat, params.kd_jenis_prw, params.kd_dokter, params.tgl_perawatan);
                 } else {
-                    alert('Gagal menghapus: ' + (response.message || 'Unknown error'));
+                    alert('Gagal: ' + response.message);
                     btn.prop('disabled', false).html('<i class="fas fa-trash"></i> Hapus');
                 }
             },
             error: function(xhr) {
-                console.error(xhr.responseText);
-                alert('Terjadi kesalahan koneksi server.');
+                alert('Kesalahan server saat menghapus.');
                 btn.prop('disabled', false).html('<i class="fas fa-trash"></i> Hapus');
             }
         });
