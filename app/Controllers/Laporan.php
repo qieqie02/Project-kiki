@@ -300,28 +300,34 @@ class Laporan extends BaseController
         $tgl_akhir = $request->getGet('tgl_akhir') ?? date('Y-m-d');
         $keyword   = $request->getGet('keyword');
 
+        // Gunakan seleksi kolom yang dibutuhkan saja agar memori tidak penuh
         $sql = "
-            SELECT rp.no_rawat as kodebooking, rp.no_rkm_medis, p.nm_pasien, pol.nm_poli, d.nm_dokter
+            SELECT rp.no_rawat as kodebooking, rp.no_rkm_medis, p.nm_pasien, pol.nm_poli, d.nm_dokter, 'LOKAL' as sumber
             FROM reg_periksa rp
             JOIN pasien p ON rp.no_rkm_medis = p.no_rkm_medis
             JOIN poliklinik pol ON rp.kd_poli = pol.kd_poli
             JOIN dokter d ON rp.kd_dokter = d.kd_dokter
-            WHERE rp.tgl_registrasi BETWEEN '$tgl_awal' AND '$tgl_akhir'
+            WHERE rp.tgl_registrasi BETWEEN ? AND ?
             UNION
-            SELECT ref.nobooking as kodebooking, rp.no_rkm_medis, p.nm_pasien, pol.nm_poli, d.nm_dokter
+            SELECT ref.nobooking as kodebooking, rp.no_rkm_medis, p.nm_pasien, pol.nm_poli, d.nm_dokter, 'MJKN' as sumber
             FROM referensi_mobilejkn_bpjs ref
             JOIN reg_periksa rp ON ref.no_rawat = rp.no_rawat
             JOIN pasien p ON rp.no_rkm_medis = p.no_rkm_medis
             JOIN poliklinik pol ON rp.kd_poli = pol.kd_poli
             JOIN dokter d ON rp.kd_dokter = d.kd_dokter
-            WHERE ref.tanggalperiksa BETWEEN '$tgl_awal' AND '$tgl_akhir'
+            WHERE ref.tanggalperiksa BETWEEN ? AND ?
         ";
 
+        // Gunakan Bind Parameters untuk keamanan dan kecepatan (Query Cache)
+        $params = [$tgl_awal, $tgl_akhir, $tgl_awal, $tgl_akhir];
+
         if ($keyword) {
-            $sql = "SELECT * FROM ($sql) as gabungan WHERE kodebooking LIKE '%$keyword%' OR nm_pasien LIKE '%$keyword%'";
+            $sql = "SELECT * FROM ($sql) as gabungan WHERE kodebooking LIKE ? OR nm_pasien LIKE ?";
+            $params[] = "%$keyword%";
+            $params[] = "%$keyword%";
         }
 
-        $localData = $this->db->query($sql)->getResultArray();
+        $localData = $this->db->query($sql, $params)->getResultArray();
 
         $data = [
             'title'     => 'Monitoring Task ID (Mobile JKN)',
@@ -579,17 +585,16 @@ public function get_task_detail()
         $request = \Config\Services::request();
         $tanggal = $request->getPost('tanggal');
         
+        // Pastikan ada index di tgl_registrasi pada tabel reg_periksa
         $builder = $this->db->table('reg_periksa rp');
         $builder->select('rp.no_rawat as kodebooking, rp.no_rkm_medis, p.nm_pasien, pol.nm_poli, d.nm_dokter, rp.jam_reg');
         $builder->join('pasien p', 'rp.no_rkm_medis = p.no_rkm_medis');
         $builder->join('poliklinik pol', 'rp.kd_poli = pol.kd_poli');
         $builder->join('dokter d', 'rp.kd_dokter = d.kd_dokter');
         $builder->where('rp.tgl_registrasi', $tanggal);
-        $builder->where('rp.stts', 'Sudah'); // Hanya yang sudah diperiksa
+        $builder->whereIn('rp.stts', ['Sudah', 'Belum']); // Tambahkan status yang relevan
         
-        $data = $builder->get()->getResultArray();
-        
-        return $this->response->setJSON($data);
+        return $this->response->setJSON($builder->get()->getResultArray());
     }
 
     public function cek_status_task_lengkap()
@@ -631,9 +636,6 @@ public function get_task_detail()
     // BAGIAN 3: LOGIKA UTAMA PERBAIKAN TASK ID (REFACTORED)
     // =========================================================================
 
-    /**
-     * Entry point utama untuk tombol "Paksa Selesai" / "Lengkapi Task"
-     */
     public function paksa_selesai_ajax()
     {
         $request = \Config\Services::request();
@@ -644,7 +646,6 @@ public function get_task_detail()
             return $this->response->setJSON(['status' => 'error', 'message' => 'Kode Booking kosong']);
         }
 
-        // Jalankan logika perbaikan urutan
         $result = $this->runTaskSequence($kodebooking, $tgl_poli);
 
         return $this->response->setJSON($result);
@@ -670,16 +671,14 @@ public function get_task_detail()
     // PRIVATE METHODS (THE CORE LOGIC)
     // =========================================================================
 
-    /**
-     * Fungsi Inti: Menjalankan urutan perbaikan Task 3 s/d 7
-     * (Versi FIX: Memaksa kirim ulang Task 3 agar Task 4 valid)
-     */
     private function runTaskSequence($kodebooking, $tgl_poli)
 {
     date_default_timezone_set('Asia/Jakarta');
-    $bpjs = new \App\Libraries\BpjsApi('antrean');
+    $bpjs = new \App\Libraries\BpjsApi('antrean'); 
 
-    // 1. Ambil Data Task Existing dari BPJS
+    // --- TAMBAHKAN PENGECEKAN AWAL ---
+    $cekReg = $this->db->table('reg_periksa')->where('no_rawat', $kodebooking)->countAllResults();
+
     $existingTasks = [];
     $res = $bpjs->request('/antrean/getlisttask', 'POST', ['kodebooking' => $kodebooking]);
     
@@ -690,22 +689,18 @@ public function get_task_detail()
         foreach ($res['response'] as $t) {
             $raw = !empty($t['wakturs']) ? $t['wakturs'] : ($t['waktu'] ?? 0);
             $ts = 0;
-            if (is_numeric($raw) && strlen((string)$raw) > 11) {
-                $ts = floor($raw / 1000); 
-            } elseif (is_string($raw) && $raw != "") {
-                $ts = strtotime($raw);    
-            }
+            if (is_numeric($raw) && strlen((string)$raw) > 11) { $ts = floor($raw / 1000); } 
+            elseif (is_string($raw) && $raw != "") { $ts = strtotime($raw); }
             
             if ($ts > 0) {
                 $jam_saja = date('H:i:s', $ts); 
                 $ts_aligned = strtotime("$tgl_poli $jam_saja"); 
                 $existingTasks[(int)$t['taskid']] = $ts_aligned;
 
-                // --- PROTEKSI FOREIGN KEY ---
-                $cekReg = $this->db->table('reg_periksa')->where('no_rawat', $kodebooking)->countAllResults();
+                // --- PROTEKSI FOREIGN KEY DISINI ---
                 if ($cekReg > 0) {
                     $this->db->table('referensi_mobilejkn_bpjs_taskid')->replace([
-                        'no_rawat' => $kodebooking,
+                        'no_rawat' => (string)$kodebooking,
                         'taskid'   => (string)$t['taskid'],
                         'waktu'    => date('Y-m-d H:i:s', $ts_aligned)
                     ]);
@@ -714,73 +709,50 @@ public function get_task_detail()
         }
     }
 
-    // 2. Tentukan Baseline Waktu
     if (isset($existingTasks[3])) {
         $currentTimePointer = $existingTasks[3];
-        $sumberWaktu = "Existing Task 3 BPJS";
     } else {
         $currentTimePointer = $this->getBestStartTime($kodebooking, $tgl_poli);
-        $sumberWaktu = "Estimasi Lokal";
     }
 
-    $logs = ["Start Logic: $sumberWaktu (" . date('Y-m-d H:i:s', $currentTimePointer) . ")"];
-    $isBroken = false;
-    $lastErrorMsg = "";
+    $logs = ["Start Logic: " . date('Y-m-d H:i:s', $currentTimePointer)];
+    $isBroken = false; $lastErrorMsg = "";
 
-    // 3. Loop Task 3 sampai 7
     $tasks = [3, 4, 5, 6, 7];
-
     foreach ($tasks as $id) {
-        $waktuKirim = 0;
-        $shouldSend = true;
+        if (isset($existingTasks[$id]) && $id != 3) { continue; }
 
-        if (isset($existingTasks[$id])) {
-            $currentTimePointer = $existingTasks[$id];
-            if ($id == 3) {
-                $waktuKirim = $currentTimePointer;
-                $logs[] = "T{$id} Found (Verifying)...";
-            } else {
-                $logs[] = "T{$id} Skipped (Existing: " . date('H:i:s', $currentTimePointer) . ")";
-                $shouldSend = false; 
-            }
-        } else {
-            $waktuKirim = $this->calculateNextTime($currentTimePointer, $id, $tgl_poli);
-            $currentTimePointer = $waktuKirim; 
-        }
+        $waktuKirim = ($id == 3 && isset($existingTasks[3])) ? $existingTasks[3] : $this->calculateNextTime($currentTimePointer, $id, $tgl_poli);
+        $currentTimePointer = $waktuKirim; 
 
-        if (!$shouldSend) continue;
-        
         $payload = [
-            "kodebooking" => $kodebooking,
+            "kodebooking" => (string)$kodebooking,
             "taskid"      => (int)$id,
             "waktu"       => (int)($waktuKirim * 1000) 
         ];
 
         $apiRes = $bpjs->request('/antrean/updatewaktu', 'POST', $payload);
-        
         $meta = $apiRes['metadata'] ?? $apiRes['metaData'] ?? null;
         $code = $meta['code'] ?? 0;
         $msg  = $meta['message'] ?? 'Tidak ada respons';
-        $jamLog = date('Y-m-d H:i:s', $waktuKirim);
 
         if ($code == 200 || stripos($msg, 'sudah ada') !== false || stripos($msg, 'exist') !== false) {
-            $logs[] = "T{$id} OK: $jamLog";
+            $logs[] = "T{$id} OK: " . date('H:i:s', $waktuKirim);
             
             // --- PROTEKSI FOREIGN KEY DISINI JUGA ---
-            $cekReg = $this->db->table('reg_periksa')->where('no_rawat', $kodebooking)->countAllResults();
             if ($cekReg > 0) {
                 $this->db->table('referensi_mobilejkn_bpjs_taskid')->replace([
-                    'no_rawat' => $kodebooking,
+                    'no_rawat' => (string)$kodebooking,
                     'taskid'   => (string)$id,
-                    'waktu'    => $jamLog
+                    'waktu'    => date('Y-m-d H:i:s', $waktuKirim)
                 ]);
             } else {
-                $logs[] = "T{$id} Cloud OK (Local DB Skipped - No Rawat belum ada)";
+                $logs[] = "T{$id} Cloud OK (Local DB Skipped: No Rawat tidak ada di SIMRS)";
             }
             
             usleep(200000); 
         } else {
-            $logs[] = "T{$id} FAILED: $msg ($jamLog)";
+            $logs[] = "T{$id} FAILED: $msg";
             $lastErrorMsg = $msg;
             $isBroken = true; 
             break; 
@@ -789,7 +761,7 @@ public function get_task_detail()
 
     return [
         'status'  => $isBroken ? 'error' : 'success',
-        'message' => $isBroken ? "Gagal di T{$id}: $lastErrorMsg" : 'Sinkronisasi Selesai.',
+        'message' => $isBroken ? "Gagal di T{$id}: $lastErrorMsg" : ($cekReg > 0 ? 'Sinkronisasi Selesai.' : 'Berhasil di Cloud, Gagal di Lokal (No Rawat tidak ditemukan)'),
         'debug'   => $logs
     ];
 }
@@ -847,59 +819,41 @@ public function get_task_detail()
      * Helper: Menghitung waktu task berikutnya agar logis & tidak menembus masa depan
      */
     private function calculateNextTime($lastTimestamp, $taskId, $tgl_poli)
-{
-    // 1. Definisi Interval (Detik)
-    $intervals = [
-        3 => [60, 300],      // 1-5 mnt
-        4 => [900, 1500],    // 15-25 mnt (T3 -> T4)
-        5 => [480, 900],     // 8-15 mnt  (T4 -> T5)
-        6 => [300, 1200],    // 5-20 mnt  (T5 -> T6)
-        7 => [1200, 3600]    // 20-60 mnt (T6 -> T7)
-    ];
+    {
+        // Interval default dalam detik
+        $intervals = [
+            3 => [60, 300],      // T3: Selesai Admisi (1-5 mnt)
+            4 => [900, 1800],    // T4: Tunggu Poli (15-30 mnt) - Dibuat agak lama agar wajar
+            5 => [600, 1500],    // T5: Layanan Dokter (10-25 mnt)
+            6 => [300, 900],     // T6: Tunggu Farmasi (5-15 mnt)
+            7 => [900, 2700]     // T7: Selesai Farmasi (15-45 mnt)
+        ];
 
-    $range = $intervals[$taskId] ?? [300, 600];
-    
-    // Ambil penambahan waktu acak sesuai range
-    $addSeconds = rand($range[0], $range[1]);
-    $newTime = $lastTimestamp + $addSeconds;
+        $range = $intervals[$taskId] ?? [300, 600];
+        
+        // Tambahkan "Faktor Kelelahan" atau "Jam Sibuk"
+        $hour = (int)date('H', $lastTimestamp);
+        $busyFactor = ($hour >= 8 && $hour <= 11) ? 1.5 : 1.0; // Jam sibuk lebih lama 50%
 
-    $now = time();
+        $addSeconds = rand($range[0], $range[1]) * $busyFactor;
+        $newTime = $lastTimestamp + $addSeconds;
 
-    // 2. Proteksi Hari Ini (Agar tidak menembus waktu sekarang)
-    if ($tgl_poli == date('Y-m-d')) {
-        if ($newTime > $now) {
-            // Hitung sisa ruang waktu yang tersedia (Jarak dari task terakhir ke jam sekarang)
-            $availableGap = $now - $lastTimestamp;
+        $now = time();
 
-            // --- PERBAIKAN LOGIKA DISINI ---
-            
-            // Cek apakah sisa ruang masih cukup untuk batas MINIMUM interval?
-            if ($availableGap >= $range[0]) {
-                // Jika cukup, ambil waktu acak antara [MINIMUM] sampai [WAKTU SEKARANG - 10 detik]
-                // Ini memastikan interval tetap masuk akal (sesuai setting)
-                $newTime = $lastTimestamp + rand($range[0], $availableGap - 10);
-            } 
-            else {
-                // Jika sisa ruang TERLALU SEMPIT (tidak cukup bahkan untuk batas minimum)
-                // Terpaksa dilakukan kompresi waktu agar data tetap bisa terkirim (tidak dianggap Future Date)
-                if ($availableGap > 60) {
-                    // Gunakan 70-85% dari sisa ruang yang ada
-                    $newTime = $lastTimestamp + floor($availableGap * (rand(70, 85) / 100));
-                } else {
-                    // Jika sangat mepet (kurang dari 1 menit), gunakan waktu sekarang minus sedikit detik
-                    $newTime = $now - rand(2, 5);
-                }
+        // Proteksi agar tidak "Mendahului Takdir" (Future Date)
+        if ($tgl_poli == date('Y-m-d')) {
+            if ($newTime > ($now - 30)) { // Beri buffer 30 detik dari waktu sekarang
+                $newTime = $now - rand(60, 120);
             }
         }
-    }
 
-    // 3. Validasi Akhir: Pastikan tidak mundur dari waktu sebelumnya
-    if ($newTime <= $lastTimestamp) {
-        $newTime = $lastTimestamp + rand(30, 60); 
-    }
+        // Pastikan selalu naik (minimal 1 menit dari task sebelumnya)
+        if ($newTime <= $lastTimestamp) {
+            $newTime = $lastTimestamp + rand(60, 180);
+        }
 
-    return $newTime;
-}
+        return (int)$newTime;
+    }
 
     private function getDokterList()
     {

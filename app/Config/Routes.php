@@ -49,8 +49,7 @@ $routes->group('dashboardbpjs', function($routes) {
     $routes->get('get_latency_history', 'DashboardBPJS::get_latency_history');
 });
 
-// --- 5. GROUP LAPORAN ---
-// --- 5. GROUP LAPORAN (VERSI PERBAIKAN) ---
+// --- 5. GROUP LAPORAN (VERSI FIX 404) ---
 $routes->group('laporan', function($routes) {
     // Rute GET (Halaman)
     $routes->get('/', 'Laporan::index'); 
@@ -65,21 +64,29 @@ $routes->group('laporan', function($routes) {
     $routes->get('view_logs', 'Laporan::view_logs'); 
     $routes->get('cron_auto_fix_tasks', 'Laporan::cron_auto_fix_tasks'); 
 
-    // Rute POST (AJAX) - Perhatikan: Prefix "laporan/" dihilangkan
+    // Rute POST (AJAX) 
+    // Sesuaikan Nama URL (kiri) agar sama dengan yang dipanggil di View JavaScript
     $routes->post('selesai_full_ajax', 'Laporan::selesai_full_ajax');
     $routes->post('selesai_partial_ajax', 'Laporan::selesai_partial_ajax');
     $routes->post('cek_bpjs', 'Laporan::cek_bpjs_ajax');
+    
+    // Sesuaikan nama ini karena di view kita panggil 'get_total_sep'
     $routes->post('get_total_sep', 'Laporan::get_total_sep_ajax');
+    
+    // Sesuaikan nama ini karena di view kita panggil 'get_antrean_harian'
     $routes->post('get_antrean_harian', 'Laporan::get_antrean_harian_ajax');
     
-    // Perbaikan utama di sini:
-    $routes->post('get_task_detail', 'Laporan::get_task_detail'); 
-    
+    $routes->post('get_task_detail_ajax', 'Laporan::get_task_detail'); 
     $routes->post('update_task_bpjs', 'Laporan::update_task_bpjs_ajax');
-    $routes->post('paksa_selesai', 'Laporan::paksa_selesai_ajax');
+    
+    // PENTING: Di view Anda memanggil 'paksa_selesai_ajax', maka di sini harus sama
+    $routes->post('paksa_selesai_ajax', 'Laporan::paksa_selesai_ajax'); 
+    
     $routes->post('get_monitor_data', 'Laporan::get_monitor_data_ajax'); 
     $routes->post('cek_status_task_lengkap', 'Laporan::cek_status_task_lengkap'); 
-    $routes->post('get_cron_summary', 'Laporan::get_cron_summary_ajax');
+    
+    // PENTING: Di view Anda memanggil 'get_cron_summary_ajax', maka di sini harus sama
+    $routes->post('get_cron_summary_ajax', 'Laporan::get_cron_summary_ajax');
 });
 
 // --- 6. MANAJEMEN GAJI (FIX CETAKBATCH) ---
