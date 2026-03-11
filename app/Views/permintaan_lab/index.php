@@ -30,8 +30,8 @@
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th class="ps-3">No. Permintaan / Tgl</th>
-                                <th>Pasien</th>
+                                <th class="ps-3">Tanggal & Jam Permintaan</th>
+                                <th>No. Rawat / Pasien</th>
                                 <th>Dokter DPJP (Reg)</th>
                                 <th>Dokter Perujuk (Lab)</th>
                                 <th class="text-center">Aksi</th>
@@ -55,18 +55,27 @@
             </div>
             <form id="form-update">
                 <div class="modal-body">
-                    <input type="hidden" name="no_permintaan" id="edit_no">
+                    <!-- Kunci Composite -->
+                    <input type="hidden" name="no_rawat" id="edit_no_rawat">
+                    <input type="hidden" name="tgl_permintaan" id="edit_tgl">
+                    <input type="hidden" name="jam_permintaan" id="edit_jam">
+                    
                     <div class="mb-3">
-                        <label class="form-label">Nomor Permintaan Lab</label>
-                        <input type="text" id="display_no" class="form-control bg-light" readonly>
+                        <label class="form-label small fw-bold">No. Rawat</label>
+                        <input type="text" id="display_no_rawat" class="form-control bg-light" readonly>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-bold">Pilih Dokter Perujuk Baru</label>
+                        <label class="form-label small fw-bold">Waktu Permintaan</label>
+                        <input type="text" id="display_waktu" class="form-control bg-light" readonly>
+                    </div>
+                    <div class="mb-3 border-top pt-3">
+                        <label class="form-label fw-bold text-danger">Pilih Dokter Baru</label>
                         <select name="kd_dokter_baru" id="kd_dokter_baru" class="form-select select2-dokter" style="width: 100%"></select>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="submit" class="btn btn-primary w-100">Simpan Perubahan</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
                 </div>
             </form>
         </div>
@@ -91,12 +100,16 @@ $(document).ready(function() {
                     const isBeda = (r.kd_lab != r.kd_reg);
                     html += `<tr class="${isBeda ? 'table-danger' : ''}">
                         <td class="ps-3 border-start border-4 ${isBeda ? 'border-danger' : 'border-success'}">
-                            <b>${r.no_permintaan}</b><br><small>${r.tgl_permintaan}</small>
+                            <b>${r.tgl_permintaan}</b><br><small>${r.jam_permintaan}</small>
                         </td>
-                        <td><b>${r.nm_pasien}</b><br><small>${r.no_rkm_medis}</small></td>
+                        <td><b>${r.nm_pasien}</b><br><small>${r.no_rawat}</small></td>
                         <td><span class="badge bg-light text-dark border">${r.nm_reg}</span></td>
                         <td><span class="badge ${isBeda ? 'bg-danger' : 'bg-success'}">${r.nm_lab}</span></td>
-                        <td class="text-center"><button class="btn btn-sm btn-primary" onclick="editData('${r.no_permintaan}')">Ubah</button></td>
+                        <td class="text-center">
+                            <button class="btn btn-sm btn-primary" onclick="editData('${r.no_rawat}', '${r.tgl_permintaan}', '${r.jam_permintaan}')">
+                                <i class="fas fa-edit"></i> Ubah
+                            </button>
+                        </td>
                     </tr>`;
                 });
                 $('#list-data').html(html);
@@ -119,7 +132,7 @@ $(document).ready(function() {
                 return { results: $.map(data, function (item) { return { id: item.kd_dokter, text: item.nm_dokter }; }) };
             }
         },
-        placeholder: 'Cari Nama Dokter...',
+        placeholder: 'Pilih Dokter...',
         minimumInputLength: 3
     });
 
@@ -135,9 +148,12 @@ $(document).ready(function() {
     });
 });
 
-function editData(no) {
-    $('#edit_no').val(no);
-    $('#display_no').val(no);
+function editData(noRawat, tgl, jam) {
+    $('#edit_no_rawat').val(noRawat);
+    $('#edit_tgl').val(tgl);
+    $('#edit_jam').val(jam);
+    $('#display_no_rawat').val(noRawat);
+    $('#display_waktu').val(tgl + ' ' + jam);
     $('#modalEdit').modal('show');
 }
 </script>
