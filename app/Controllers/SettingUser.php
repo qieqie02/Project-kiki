@@ -13,6 +13,7 @@ class SettingUser extends BaseController
     protected $accessModel;
 
     public function __construct() {
+        // Inisialisasi model satu kali di constructor
         $this->userModel = new UserModel();
         $this->menuModel = new MenuModel();
         $this->accessModel = new UserAccessModel();
@@ -20,13 +21,11 @@ class SettingUser extends BaseController
 
     public function index()
     {
-        $userModel = new UserModel();
-        $menuModel = new MenuModel();
-
         $data = [
             'title' => 'Manajemen User',
-            'users' => $userModel->findAll(),
-            'menus' => $menuModel->orderBy('category', 'ASC')->findAll()
+            'users' => $this->userModel->findAll(),
+            // Diurutkan berdasarkan kategori agar grouping di View rapi
+            'menus' => $this->menuModel->orderBy('category', 'ASC')->orderBy('menu_name', 'ASC')->findAll()
         ];
 
         return view('setting/users', $data);
@@ -36,33 +35,23 @@ class SettingUser extends BaseController
     {
         $id = $this->request->getPost('id');
         
-        // Ambil data dari input
         $data = [
             'username' => $this->request->getPost('username'),
             'nama'     => $this->request->getPost('nama'),
             'role'     => $this->request->getPost('role'),
         ];
 
-        // Cek apakah password diisi (untuk update, password boleh kosong)
         $password = $this->request->getPost('password');
         if (!empty($password)) {
             $data['password'] = password_hash($password, PASSWORD_DEFAULT);
         }
 
-        // VALIDASI: Pastikan $data tidak kosong sebelum dikirim ke Model
-        if (empty($data)) {
-            return redirect()->back()->with('error', 'Tidak ada data yang diubah');
-        }
-
         if ($id) {
-            // Proses Update
-            // Pastikan 'id' ada nilainya dan tidak kosong
             $this->userModel->update($id, $data);
-            session()->setFlashdata('success', 'User berhasil diupdate');
+            session()->setFlashdata('success', 'User ' . $data['nama'] . ' berhasil diperbarui');
         } else {
-            // Proses Insert
             $this->userModel->insert($data);
-            session()->setFlashdata('success', 'User berhasil ditambahkan');
+            session()->setFlashdata('success', 'User baru berhasil ditambahkan');
         }
 
         return redirect()->to(base_url('setting/users'));
@@ -71,11 +60,13 @@ class SettingUser extends BaseController
     public function delete()
     {
         $id = $this->request->getPost('id');
-        $this->userModel->delete($id);
-        // Hapus juga aksesnya
-        $this->accessModel->where('user_id', $id)->delete();
+        if ($id) {
+            $this->userModel->delete($id);
+            // Hapus juga aksesnya agar tidak menjadi sampah di database
+            $this->accessModel->where('user_id', $id)->delete();
+            session()->setFlashdata('success', 'User berhasil dihapus');
+        }
         
-        session()->setFlashdata('success', 'User berhasil dihapus');
         return redirect()->to(base_url('setting/users'));
     }
 
@@ -84,7 +75,7 @@ class SettingUser extends BaseController
         $userId = $this->request->getPost('user_id');
         $access = $this->accessModel->where('user_id', $userId)->findAll();
         
-        // Ambil hanya ID menunya saja
+        // Mengambil array ID menu (misal: [1, 5, 12])
         $menuIds = array_column($access, 'menu_id');
         
         return $this->response->setJSON($menuIds);
@@ -93,21 +84,24 @@ class SettingUser extends BaseController
     public function saveAccess()
     {
         $userId = $this->request->getPost('user_id');
-        $menuIds = $this->request->getPost('menu_ids'); // Berupa array
+        $menuIds = $this->request->getPost('menu_ids'); // Array dari checkbox yang dicentang
 
-        // Hapus akses lama
+        // 1. Hapus semua akses lama user tersebut
         $this->accessModel->where('user_id', $userId)->delete();
 
-        // Simpan akses baru
-        if (!empty($menuIds)) {
+        // 2. Simpan akses baru jika ada yang dicentang
+        if (!empty($menuIds) && is_array($menuIds)) {
+            $dataInsert = [];
             foreach ($menuIds as $mId) {
-                $this->accessModel->insert([
+                $dataInsert[] = [
                     'user_id' => $userId,
                     'menu_id' => $mId
-                ]);
+                ];
             }
+            // Gunakan insertBatch untuk efisiensi database
+            $this->accessModel->insertBatch($dataInsert);
         }
 
-        return $this->response->setJSON(['status' => 'success']);
+        return $this->response->setJSON(['status' => 'success', 'message' => 'Hak akses berhasil diperbarui']);
     }
 }

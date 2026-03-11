@@ -1,107 +1,103 @@
 <!DOCTYPE html>
-
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Meta CSRF untuk AJAX POST agar tidak Error 403 -->
+    <meta name="<?= csrf_token() ?>" content="<?= csrf_hash() ?>" id="csrf_token_header">
     <title><?= $title ?? 'SISKOMDAT' ?></title>
 
-code
-Code
-download
-content_copy
-expand_less
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-<style>
-    :root {
-        --primary-color: #0d47a1;
-        --sidebar-width: 280px;
-        --sidebar-bg: #ffffff;
-        --content-bg: #f4f7fa;
-    }
+    <style>
+        :root {
+            --primary-color: #0d47a1;
+            --sidebar-width: 280px;
+            --sidebar-bg: #ffffff;
+            --content-bg: #f4f7fa;
+        }
 
-    body { font-family: 'Inter', sans-serif; background-color: var(--content-bg); overflow-x: hidden; }
+        body { font-family: 'Inter', sans-serif; background-color: var(--content-bg); overflow-x: hidden; }
 
-    /* Sidebar Styling */
-    #sidebar {
-        width: var(--sidebar-width);
-        height: 100vh;
-        position: fixed;
-        left: 0;
-        top: 0;
-        background: var(--sidebar-bg);
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        z-index: 1030;
-        border-right: 1px solid #e0e6ed;
-        overflow-y: auto;
-    }
+        /* Sidebar Styling */
+        #sidebar {
+            width: var(--sidebar-width);
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            background: var(--sidebar-bg);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 1030;
+            border-right: 1px solid #e0e6ed;
+            overflow-y: auto;
+        }
 
-    #sidebar.collapsed { left: calc(var(--sidebar-width) * -1); }
-    .sidebar-header { padding: 20px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; justify-content: space-between; }
+        #sidebar.collapsed { left: calc(var(--sidebar-width) * -1); }
+        .sidebar-header { padding: 20px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; justify-content: space-between; }
 
-    /* Menu Items */
-    .nav-link-custom {
-        padding: 12px 20px;
-        display: flex;
-        align-items: center;
-        color: #555;
-        text-decoration: none;
-        font-size: 0.9rem;
-        font-weight: 500;
-        transition: 0.2s;
-        border-radius: 8px;
-        margin: 4px 12px;
-    }
+        /* Menu Items */
+        .nav-link-custom {
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            color: #555;
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: 0.2s;
+            border-radius: 8px;
+            margin: 4px 12px;
+        }
 
-    .nav-link-custom i { width: 25px; font-size: 1.1rem; color: #888; transition: 0.2s; }
-    .nav-link-custom:hover { background: #f0f4ff; color: var(--primary-color); }
-    .nav-link-custom:hover i { color: var(--primary-color); }
-    .nav-link-custom.active { background: var(--primary-color); color: white; }
-    .nav-link-custom.active i { color: white; }
+        .nav-link-custom i { width: 25px; font-size: 1.1rem; color: #888; transition: 0.2s; }
+        .nav-link-custom:hover { background: #f0f4ff; color: var(--primary-color); }
+        .nav-link-custom:hover i { color: var(--primary-color); }
+        .nav-link-custom.active { background: var(--primary-color); color: white; }
+        .nav-link-custom.active i { color: white; }
 
-    /* Dropdown Sidebar */
-    .menu-dropdown { cursor: pointer; }
-    .sub-menu { background: #f9fafb; padding: 5px 0; list-style: none; margin: 0; }
-    .sub-menu .nav-link-custom { padding-left: 50px; font-size: 0.85rem; margin: 2px 12px; }
-    .rotate-icon { transition: 0.3s; }
-    .collapsed .rotate-icon { transform: rotate(-90deg); }
+        /* Dropdown Sidebar */
+        .menu-dropdown { cursor: pointer; }
+        .sub-menu { background: #f9fafb; padding: 5px 0; list-style: none; margin: 0; }
+        .sub-menu .nav-link-custom { padding-left: 50px; font-size: 0.85rem; margin: 2px 12px; }
+        .rotate-icon { transition: 0.3s; }
+        .collapsed .rotate-icon { transform: rotate(-90deg); }
 
-    /* Main Content */
-    #main-wrapper {
-        margin-left: var(--sidebar-width);
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        min-height: 100vh;
-        display: flex;
-        flex-direction: column;
-    }
+        /* Main Content */
+        #main-wrapper {
+            margin-left: var(--sidebar-width);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
 
-    #main-wrapper.expanded { margin-left: 0; }
+        #main-wrapper.expanded { margin-left: 0; }
 
-    /* Topbar */
-    .topbar {
-        background: #fff;
-        height: 70px;
-        padding: 0 25px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        border-bottom: 1px solid #e0e6ed;
-        position: sticky;
-        top: 0;
-        z-index: 1020;
-    }
+        /* Topbar */
+        .topbar {
+            background: #fff;
+            height: 70px;
+            padding: 0 25px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #e0e6ed;
+            position: sticky;
+            top: 0;
+            z-index: 1020;
+        }
 
-    .user-profile img { width: 35px; height: 35px; object-fit: cover; border-radius: 50%; }
+        .user-profile img { width: 35px; height: 35px; object-fit: cover; border-radius: 50%; }
 
-    @media (max-width: 992px) {
-        #sidebar { left: calc(var(--sidebar-width) * -1); }
-        #sidebar.show { left: 0; }
-        #main-wrapper { margin-left: 0; }
-    }
-</style>
+        @media (max-width: 992px) {
+            #sidebar { left: calc(var(--sidebar-width) * -1); }
+            #sidebar.show { left: 0; }
+            #main-wrapper { margin-left: 0; }
+        }
+    </style>
 </head>
 <body>
 
@@ -140,30 +136,25 @@ expand_less
         </div>
 
         <!-- Menu Keuangan -->
-<div>
-    <a class="nav-link-custom menu-dropdown collapsed" data-bs-toggle="collapse" href="#menuKeuangan">
-        <i class="fas fa-hand-holding-dollar"></i> <span class="flex-grow-1">Keuangan</span>
-        <i class="fas fa-chevron-down small rotate-icon"></i>
-    </a>
-    <div class="collapse" id="menuKeuangan">
-        <ul class="sub-menu">
-            <?php if(has_access('Rekap DPJP')): ?><li><a class="nav-link-custom" href="<?= base_url('laporan/rekap') ?>">Rekap DPJP</a></li><?php endif; ?>
-            
-            <!-- TAMBAHKAN MENU INI -->
-            <?php if(has_access('Rekap Pendapatan')): ?>
-            <li><a class="nav-link-custom" href="<?= base_url('rekap_pendapatan') ?>">Rekap Pendapatan Total</a></li>
-            <?php endif; ?>
-            
-            <?php if(has_access('Detail Tindakan')): ?><li><a class="nav-link-custom" href="<?= base_url('detailtindakan') ?>">Detail Tindakan</a></li><?php endif; ?>
-            <?php if(has_access('Akomodasi Kamar')): ?><li><a class="nav-link-custom" href="<?= base_url('akomodasi') ?>">Akomodasi Kamar</a></li><?php endif; ?>
-            <?php if(has_access('Pendapatan POS')): ?><li><a class="nav-link-custom" href="<?= base_url('pendapatan_rajal') ?>">Pendapatan POS</a></li><?php endif; ?>
-            <?php if(has_access('Cek Ganda Billing')): ?><li><a class="nav-link-custom" href="<?= base_url('cekdouble') ?>">Cek Ganda Billing</a></li><?php endif; ?>
-            <?php if(has_access('List Klaim BPJS')): ?><li><a class="nav-link-custom" href="<?= base_url('klaim') ?>">List Klaim BPJS</a></li><?php endif; ?>
-            <?php if(has_access('Master Pegawai Jasa')): ?><li><a class="nav-link-custom" href="<?= base_url('pegawai') ?>">Master Pegawai Jasa</a></li><?php endif; ?>
-            <?php if(has_access('Manajemen Gaji')): ?><li><a class="nav-link-custom" href="<?= base_url('gaji') ?>">Manajemen Gaji</a></li><?php endif; ?>
-        </ul>
-    </div>
-</div>
+        <div>
+            <a class="nav-link-custom menu-dropdown collapsed" data-bs-toggle="collapse" href="#menuKeuangan">
+                <i class="fas fa-hand-holding-dollar"></i> <span class="flex-grow-1">Keuangan</span>
+                <i class="fas fa-chevron-down small rotate-icon"></i>
+            </a>
+            <div class="collapse" id="menuKeuangan">
+                <ul class="sub-menu">
+                    <?php if(has_access('Rekap DPJP')): ?><li><a class="nav-link-custom" href="<?= base_url('laporan/rekap') ?>">Rekap DPJP</a></li><?php endif; ?>
+                    <?php if(has_access('Rekap Pendapatan')): ?><li><a class="nav-link-custom" href="<?= base_url('rekap_pendapatan') ?>">Rekap Pendapatan Total</a></li><?php endif; ?>
+                    <?php if(has_access('Detail Tindakan')): ?><li><a class="nav-link-custom" href="<?= base_url('detailtindakan') ?>">Detail Tindakan</a></li><?php endif; ?>
+                    <?php if(has_access('Akomodasi Kamar')): ?><li><a class="nav-link-custom" href="<?= base_url('akomodasi') ?>">Akomodasi Kamar</a></li><?php endif; ?>
+                    <?php if(has_access('Pendapatan POS')): ?><li><a class="nav-link-custom" href="<?= base_url('pendapatan_rajal') ?>">Pendapatan POS</a></li><?php endif; ?>
+                    <?php if(has_access('Cek Ganda Billing')): ?><li><a class="nav-link-custom" href="<?= base_url('cekdouble') ?>">Cek Ganda Billing</a></li><?php endif; ?>
+                    <?php if(has_access('List Klaim BPJS')): ?><li><a class="nav-link-custom" href="<?= base_url('klaim') ?>">List Klaim BPJS</a></li><?php endif; ?>
+                    <?php if(has_access('Master Pegawai Jasa')): ?><li><a class="nav-link-custom" href="<?= base_url('pegawai') ?>">Master Pegawai Jasa</a></li><?php endif; ?>
+                    <?php if(has_access('Manajemen Gaji')): ?><li><a class="nav-link-custom" href="<?= base_url('gaji') ?>">Manajemen Gaji</a></li><?php endif; ?>
+                </ul>
+            </div>
+        </div>
 
         <?php if(has_access('Laporan Pending')): ?>
         <a href="<?= base_url('laporan/pending') ?>" class="nav-link-custom">
@@ -205,6 +196,27 @@ expand_less
                 </ul>
             </div>
         </div>
+
+        <!-- Bagian Perbaikan Data (KOREKSI) -->
+        <div class="px-3 mt-3 mb-2 text-muted small fw-bold text-uppercase ls-1">TOOLS PERBAIKAN</div>
+
+        <?php if(has_access('Ubah No Rawat SEP')): ?>
+        <a href="<?= base_url('bridging-sep') ?>" class="nav-link-custom <?= current_url() == base_url('bridging-sep') ? 'active' : '' ?>">
+            <i class="fas fa-link-slash text-danger"></i> <span>Ubah No. Rawat SEP</span>
+        </a>
+        <?php endif; ?>
+
+        <?php if(has_access('Ubah Dokter Resep')): ?>
+        <a href="<?= base_url('resep-obat') ?>" class="nav-link-custom <?= current_url() == base_url('resep-obat') ? 'active' : '' ?>">
+            <i class="fas fa-pills text-warning"></i> <span>Koreksi Dokter Resep</span>
+        </a>
+        <?php endif; ?>
+
+        <?php if(has_access('Ubah Dokter Lab')): ?>
+        <a href="<?= base_url('permintaan-lab') ?>" class="nav-link-custom <?= current_url() == base_url('permintaan-lab') ? 'active' : '' ?>">
+            <i class="fas fa-flask text-info"></i> <span>Koreksi Dokter Lab</span>
+        </a>
+        <?php endif; ?>
 
         <!-- Bagian SIRS (RL) -->
         <?php if(has_access('Laporan RL')): ?>
@@ -279,7 +291,6 @@ expand_less
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
-    // Global function untuk sidebar
     function toggleSidebar() {
         const sidebar = document.getElementById('sidebar');
         const wrapper = document.getElementById('main-wrapper');
@@ -292,7 +303,6 @@ expand_less
     }
 </script>
 
-<!-- Script Khusus Halaman Akan Muncul Di Sini -->
 <?= $this->renderSection('scripts') ?>
 </body>
 </html>

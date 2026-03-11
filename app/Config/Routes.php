@@ -191,9 +191,32 @@ $routes->group('setting', function($routes) {
     $routes->post('users/save_access', 'SettingUser::saveAccess');
 });
 
+// GROUP PEGAWAI (PASTIKAN DITUTUP DENGAN BENAR)
 $routes->group('pegawai', function($routes) {
     $routes->get('/', 'PegawaiController::index');
     $routes->post('update', 'PegawaiController::update');
-    // UBAH INI: Karena nomor rekening adalah STRING, jangan gunakan (:num)
     $routes->get('delete/(:any)', 'PegawaiController::delete/$1'); 
+}); // <--- Penutup grup pegawai harus di sini
+
+// --- 11. TOOLS PERBAIKAN SEP ---
+$routes->group('bridging-sep', function($routes) {
+    $routes->get('/', 'BridgingSepController::index');
+    $routes->post('search', 'BridgingSepController::search');
+    $routes->post('update', 'BridgingSepController::update');
+});
+
+// --- 12. TOOLS PERBAIKAN RESEP ---
+$routes->group('resep-obat', function($routes) {
+    $routes->get('/', 'ResepObatController::index');
+    $routes->post('search', 'ResepObatController::search');
+    $routes->post('update', 'ResepObatController::update');
+    $routes->post('get-dokter', 'ResepObatController::get_dokter_ajax');
+});
+
+// --- 13. TOOLS PERBAIKAN LAB ---
+$routes->group('permintaan-lab', function($routes) {
+    $routes->get('/', 'PermintaanLabController::index');
+    $routes->post('search', 'PermintaanLabController::search');
+    $routes->post('update', 'PermintaanLabController::update');
+    $routes->post('get-dokter', 'PermintaanLabController::get_dokter_ajax');
 });

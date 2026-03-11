@@ -824,7 +824,7 @@ public function get_task_detail()
         $intervals = [
             3 => [60, 300],      // T3: Selesai Admisi (1-5 mnt)
             4 => [900, 1800],    // T4: Tunggu Poli (15-30 mnt) - Dibuat agak lama agar wajar
-            5 => [600, 1500],    // T5: Layanan Dokter (10-25 mnt)
+            5 => [420, 600],    // T5: Layanan Dokter (10-25 mnt)
             6 => [300, 900],     // T6: Tunggu Farmasi (5-15 mnt)
             7 => [900, 2700]     // T7: Selesai Farmasi (15-45 mnt)
         ];

@@ -1,122 +1,152 @@
 <?= $this->extend('layout/main') ?>
 
 <?= $this->section('content') ?>
-
-    <!-- BARIS 1: STATISTIK UTAMA -->
-    <div class="row g-4 mb-4">
-        <!-- Card 1: Total Pasien -->
-        <div class="col-md-3">
-            <div class="card bg-info text-white h-100 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6 class="text-uppercase mb-1 opacity-75">Pasien Bulan Ini</h6>
-                            <h2 class="fw-bold mb-0"><?= number_format($stat['total_pasien'],0,',','.') ?></h2>
-                        </div>
-                        <div class="fs-1 opacity-50"><i class="fas fa-users"></i></div>
-                    </div>
+<div class="container-fluid">
+    
+    <!-- HEADER WELCOME -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex align-items-center justify-content-between bg-white p-4 rounded shadow-sm">
+                <div>
+                    <h4 class="fw-bold mb-1">Selamat Datang, <?= session()->get('nama') ?>!</h4>
+                    <p class="text-muted mb-0">Monitor aktivitas rumah sakit hari ini: <strong><?= date('d M Y') ?></strong></p>
                 </div>
-            </div>
-        </div>
-
-        <!-- Card 2: Total INACBG -->
-        <div class="col-md-3">
-            <div class="card bg-primary text-white h-100 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6 class="text-uppercase mb-1 opacity-75">Pendapatan (INACBG)</h6>
-                            <h4 class="fw-bold mb-0">Rp <?= number_format($stat['total_inacbg'],0,',','.') ?></h4>
-                        </div>
-                        <div class="fs-1 opacity-50"><i class="fas fa-wallet"></i></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Card 3: Total Biaya RS -->
-        <div class="col-md-3">
-            <div class="card bg-secondary text-white h-100 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6 class="text-uppercase mb-1 opacity-75">Biaya Riil RS</h6>
-                            <h4 class="fw-bold mb-0">Rp <?= number_format($stat['total_rs'],0,',','.') ?></h4>
-                        </div>
-                        <div class="fs-1 opacity-50"><i class="fas fa-file-invoice-dollar"></i></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Card 4: Selisih -->
-        <?php $bg_selisih = ($stat['total_selisih'] >= 0) ? 'bg-success' : 'bg-danger'; ?>
-        <div class="col-md-3">
-            <div class="card <?= $bg_selisih ?> text-white h-100 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6 class="text-uppercase mb-1 opacity-75">Estimasi Keuntungan</h6>
-                            <h4 class="fw-bold mb-0">Rp <?= number_format($stat['total_selisih'],0,',','.') ?></h4>
-                        </div>
-                        <div class="fs-1 opacity-50"><i class="fas fa-chart-line"></i></div>
-                    </div>
+                <div class="text-end d-none d-md-block">
+                    <i class="fas fa-hospital-user fa-3x text-primary opacity-25"></i>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- NOTIFIKASI DATA PENDING -->
-    <?php if ($pending['jum_pending'] > 0) : ?>
-    <div class="alert alert-warning border-start border-warning border-5 shadow-sm d-flex align-items-center mb-4" role="alert">
-        <i class="fas fa-exclamation-triangle fa-2x me-3 text-warning"></i>
-        <div>
-            <h5 class="alert-heading fw-bold mb-0">Perhatian!</h5>
-            <p class="mb-0">Terdapat <strong><?= $pending['jum_pending'] ?> Data SEP</strong> bulan ini yang biaya RS-nya masih 0 atau belum diimport.</p>
-            <a href="<?= base_url('laporan/pending') ?>" class="btn btn-sm btn-warning fw-bold mt-1">Perbaiki Sekarang &rarr;</a>
+    <!-- CARDS STATISTIK HARI INI -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm bg-primary text-white">
+                <div class="card-body">
+                    <h6 class="text-white-50 small text-uppercase fw-bold">Total Registrasi</h6>
+                    <h2 class="fw-bold"><?= number_format($today['total'] ?? 0) ?></h2>
+                    <i class="fas fa-users position-absolute end-0 top-0 m-3 opacity-25 fa-2x"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm bg-white">
+                <div class="card-body">
+                    <h6 class="text-muted small text-uppercase fw-bold">Rawat Jalan</h6>
+                    <h2 class="fw-bold text-success"><?= number_format($today['ralan'] ?? 0) ?></h2>
+                    <div class="progress mt-2" style="height: 4px;">
+                        <div class="progress-bar bg-success" style="width: 70%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm bg-white">
+                <div class="card-body">
+                    <h6 class="text-muted small text-uppercase fw-bold">Rawat Inap</h6>
+                    <h2 class="fw-bold text-info"><?= number_format($today['ranap'] ?? 0) ?></h2>
+                    <div class="progress mt-2" style="height: 4px;">
+                        <div class="progress-bar bg-info" style="width: 40%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm bg-white border-start border-danger border-4">
+                <div class="card-body">
+                    <h6 class="text-muted small text-uppercase fw-bold">Batal / Cancel</h6>
+                    <h2 class="fw-bold text-danger"><?= number_format($today['batal'] ?? 0) ?></h2>
+                    <i class="fas fa-times-circle position-absolute end-0 top-0 m-3 text-danger opacity-25 fa-2x"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- GRAFIK TREN -->
+        <div class="col-md-8 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3">
+                    <h6 class="mb-0 fw-bold"><i class="fas fa-chart-line me-2 text-primary"></i>Tren Kunjungan 7 Hari Terakhir</h6>
+                </div>
+                <div class="card-body">
+                    <canvas id="chartTrend" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- TOP POLIKLINIK -->
+        <div class="col-md-4 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3">
+                    <h6 class="mb-0 fw-bold"><i class="fas fa-star me-2 text-warning"></i>Poliklinik Teramai (Hari Ini)</h6>
+                </div>
+                <div class="card-body p-0">
+                    <ul class="list-group list-group-flush">
+                        <?php foreach($topPoli as $p): ?>
+                        <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+                            <span><?= $p['nm_poli'] ?></span>
+                            <span class="badge bg-primary rounded-pill"><?= $p['jumlah'] ?> Pasien</span>
+                        </li>
+                        <?php endforeach; ?>
+                        <?php if(empty($topPoli)): ?>
+                            <li class="list-group-item text-center text-muted py-5">Belum ada data kunjungan</li>
+                        <?php endif; ?>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- KHUSUS ADMIN: DATA FINANSIAL (Ditempatkan di bawah atau tab berbeda) -->
+    <?php if ($role == 'admin' && $finance): ?>
+    <div class="row mt-2">
+        <div class="col-12">
+            <div class="alert alert-light border shadow-sm d-flex justify-content-between align-items-center">
+                <div>
+                    <i class="fas fa-wallet me-2 text-dark"></i> 
+                    <strong>Estimasi Klaim Inacbg (Bulan Ini):</strong> 
+                    <span class="text-primary fs-5 ms-2">Rp <?= number_format($finance['total_inacbg'], 0, ',', '.') ?></span>
+                </div>
+                <a href="<?= base_url('klaim') ?>" class="btn btn-sm btn-outline-dark">Detail Keuangan <i class="fas fa-arrow-right"></i></a>
+            </div>
         </div>
     </div>
     <?php endif; ?>
 
-    <!-- TABEL GRAFIK BULANAN -->
-    <div class="card shadow-sm mb-5">
-        <div class="card-header bg-white py-3">
-            <h6 class="m-0 fw-bold text-primary"><i class="fas fa-chart-bar me-2"></i> Rekapitulasi 12 Bulan Terakhir</h6>
-        </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-striped table-hover mb-0 align-middle">
-                    <thead class="bg-light text-center">
-                        <tr>
-                            <th>Periode Bulan</th>
-                            <th>Jml Pasien</th>
-                            <th>Total Pendapatan</th>
-                            <th>Total Biaya RS</th>
-                            <th>Total Laba/Rugi</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if(!empty($grafik)): foreach($grafik as $row): 
-                            $selisih = $row['total_selisih'];
-                            $warna_angka = ($selisih >= 0) ? 'text-success' : 'text-danger';
-                            $badge = ($selisih >= 0) ? '<span class="badge bg-success">Untung</span>' : '<span class="badge bg-danger">Rugi</span>';
-                        ?>
-                        <tr>
-                            <td class="text-center fw-bold"><?= $row['bln'] . " / " . $row['thn'] ?></td>
-                            <td class="text-center"><?= number_format($row['jml_pasien'],0,',','.') ?></td>
-                            <td class="text-end text-muted"><?= number_format($row['total_inacbg'],0,',','.') ?></td>
-                            <td class="text-end text-muted"><?= number_format($row['total_rs'],0,',','.') ?></td>
-                            <td class="text-end fw-bold <?= $warna_angka ?>">Rp <?= number_format($selisih,0,',','.') ?></td>
-                            <td class="text-center"><?= $badge ?></td>
-                        </tr>
-                        <?php endforeach; else: ?>
-                            <tr><td colspan="6" class="text-center py-4">Belum ada data transaksi.</td></tr>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
+</div>
+<?= $this->endSection() ?>
 
+<?= $this->section('scripts') ?>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const ctx = document.getElementById('chartTrend').getContext('2d');
+    const chartTrend = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: [<?php foreach($trend as $t) echo "'" . date('d/m', strtotime($t['tgl_registrasi'])) . "',"; ?>],
+            datasets: [{
+                label: 'Jumlah Pasien',
+                data: [<?php foreach($trend as $t) echo $t['jumlah'] . ","; ?>],
+                borderColor: '#0d47a1',
+                backgroundColor: 'rgba(13, 71, 161, 0.1)',
+                fill: true,
+                tension: 0.4,
+                pointRadius: 5,
+                pointBackgroundColor: '#0d47a1'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                y: { beginAtZero: true, grid: { display: false } },
+                x: { grid: { display: false } }
+            }
+        }
+    });
+</script>
 <?= $this->endSection() ?>

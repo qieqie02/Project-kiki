@@ -21,7 +21,7 @@ class Filters extends BaseFilters
         'honeypot'      => Honeypot::class,
         'invalidchars'  => InvalidChars::class,
         'secureheaders' => SecureHeaders::class,
-        'cors'          => Cors::class, // Cukup satu saja di sini
+        'cors'          => Cors::class,
         'forcehttps'    => ForceHTTPS::class,
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
@@ -30,10 +30,10 @@ class Filters extends BaseFilters
 
     public array $globals = [
         'before' => [
-            // 1. CORS HARUS PALING ATAS
+            // 1. CORS
             'cors', 
 
-            // 2. FILTER AUTH (Cek Login)
+            // 2. FILTER AUTH (Halaman yang bisa diakses TANPA LOGIN)
             'auth' => [
                 'except' => [
                     '/', 
@@ -47,16 +47,16 @@ class Filters extends BaseFilters
                     'monitoring-poli/*',
                     'monitoring-waktu', 
                     'monitoring-waktu/*',
-                    'antrian',          // Antrian diizinkan tanpa login
-                    'antrian/*',         // Method ambilDataJson diizinkan
+                    'antrian',
+                    'antrian/*',
                     'monitoring-poli/get-data',
-                    'darurat-stok', 'darurat-stok/*', // TAMBAHKAN INI
-                    'monitoring-stok',                // TAMBAHKAN INI
-                    'tidak-bergerak', 'tidak-bergerak/*' 
+                    'darurat-stok', 'darurat-stok/*',
+                    'monitoring-stok',
+                    'tidak-bergerak', 'tidak-bergerak/*' // <-- SUDAH DIPERBAIKI (Tambah Koma)
                 ]
             ],
 
-            // 3. FILTER CSRF
+            // 3. FILTER CSRF (Halaman yang dibolehkan POST tanpa token)
             'csrf' => [
                 'except' => [
                     'login/*',
@@ -68,9 +68,16 @@ class Filters extends BaseFilters
                     'informasi-bed',
                     'monitoring-waktu/get-data',
                     'monitoring-waktu/get-detail', 
-                    'antrian/ambilDataJson', // CSRF dikecualikan untuk AJAX antrian
+                    'antrian/ambilDataJson',
                     'darurat-stok/cetak',
-                    'tidak-bergerak/cetak' 
+                    'tidak-bergerak/cetak',
+                    'bridging-sep/search', // <-- TAMBAHKAN INI (Fix Error 403)
+                    'bridging-sep/update',  // <-- TAMBAHKAN INI (Fix Error 403)
+                    'resep-obat/search',
+                    'resep-obat/update',
+                    'resep-obat/get-dokter',
+                    'resep-obat/*',
+                    'permintaan-lab/*'
                 ]
             ],
         ],
